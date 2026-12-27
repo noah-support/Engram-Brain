@@ -1,8 +1,12 @@
 # Connector sheet: Slack
 
-- **Sheet status:** draft
+- **Sheet status:** approved on 27 December 2026
 - **Checked on:** 27 December 2026
 - **Sources:** [Events API](https://docs.slack.dev/apis/events-api), [verifying requests](https://docs.slack.dev/authentication/verifying-requests-from-slack), [message event](https://docs.slack.dev/reference/events/message), [conversations.history](https://docs.slack.dev/reference/methods/conversations.history)
+
+> [!IMPORTANT]
+> **The first version does not read direct messages or files.**
+> It reads only messages in channels that an admin linked to a region and to which the app was added. Direct messages, group messages, images, documents and audio in Slack are skipped, and Engram does not store them. Direct messages follow later, and only for people who opt in themselves.
 
 Each company creates its own internal app. Engram supplies the app manifest.
 
