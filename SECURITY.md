@@ -4,7 +4,7 @@ Engram Brain brings a company's knowledge together in one place. We therefore ta
 
 ## Report a problem privately
 
-Do not open a public issue for a security problem. Use the **Report a vulnerability** button on the [Security page](https://github.com/noah-support/engram/security/advisories/new) of this repository. Only the maintainers can read that report.
+Do not open a public issue for a security problem. Use the **Report a vulnerability** button on the [Security page](https://github.com/noah-support/Engram-Brain/security/advisories/new) of this repository. Only the maintainers can read that report.
 
 Please include:
 
