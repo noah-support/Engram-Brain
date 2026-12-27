@@ -7,4 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip pgbackres
  && mkdir /tmp/ts && unzip -q /tmp/ts.zip -d /tmp/ts \
  && (find /tmp/ts -name '*.deb' -exec dpkg -i {} + ) \
  && rm -rf /tmp/ts /tmp/ts.zip /var/lib/apt/lists/*
+COPY backup/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
+COPY backup/backup.sh postgres/pgbackrest-with-key.sh /usr/local/bin/
+RUN chmod 755 /usr/local/bin/backup.sh /usr/local/bin/pgbackrest-with-key.sh && chmod 644 /etc/pgbackrest/pgbackrest.conf
 CMD ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]

@@ -22,7 +22,9 @@ if (existsSync(`${portal}/index.html`)) {
   app.get('/*', (c) => c.html(page, 200, { 'cache-control': 'no-cache' }));
 }
 
-const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => parts.log.info({ port }, 'web server ready'));
+const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) =>
+  parts.log.info({ port }, 'web server ready'),
+);
 let stopping = false;
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
   process.on(signal, () => {

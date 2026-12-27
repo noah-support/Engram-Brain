@@ -14,7 +14,12 @@ export async function directoryFrom(value: unknown, keys: KeyStore): Promise<Dir
   if (!value) return null;
   const s = DirectorySettings.parse(value);
   if (s.kind === 'google') return googleDirectory({ actAs: s.actAs, key: await keys.get(s.secretRef) });
-  if (s.kind === 'microsoft') return microsoftDirectory({ tenant: s.tenant, clientId: s.clientId, secret: await keys.get(s.secretRef) });
+  if (s.kind === 'microsoft')
+    return microsoftDirectory({
+      tenant: s.tenant,
+      clientId: s.clientId,
+      secret: await keys.get(s.secretRef),
+    });
   return null;
 }
 
@@ -24,8 +29,18 @@ export function openParts(config: Config) {
   const keys = new FileKeyStore(config.keyFolder, masterKey);
   const db = new Database(config.databaseUrl('engram_web'));
   const directoryDb = new Database(config.databaseUrl('engram_directory'), { max: 3, timeoutMs: 60_000 });
-  return { log, keys, db, directoryDb, url: config.url, login: new Login({ db, keys, url: config.url, masterKey }) };
+  return {
+    log,
+    keys,
+    db,
+    directoryDb,
+    url: config.url,
+    login: new Login({ db, keys, url: config.url, masterKey }),
+  };
 }
 
 export const optionalFile = (path: string) =>
-  access(path).then(() => readFile(path, 'utf8').then((s) => s.trim()), () => undefined);
+  access(path).then(
+    () => readFile(path, 'utf8').then((s) => s.trim()),
+    () => undefined,
+  );

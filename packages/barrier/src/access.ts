@@ -1,6 +1,5 @@
 import type { Tx } from '@engram/brainstem';
 
-
 export const me = (tx: Tx) => tx.value('select barrier.whoami()');
 
 export const people = (tx: Tx, search: string, after: string | null, limit = 50) =>
@@ -14,10 +13,12 @@ export const people = (tx: Tx, search: string, after: string | null, limit = 50)
 
 export const groups = (tx: Tx) => tx.rows('select * from barrier.group_sizes()');
 export const admins = (tx: Tx) => tx.rows('select * from barrier.admins()');
-export const invite = (tx: Tx, email: string, name: string) => tx.value('select barrier.invite_person($1, $2)', [email, name]);
+export const invite = (tx: Tx, email: string, name: string) =>
+  tx.value('select barrier.invite_person($1, $2)', [email, name]);
 export const makeAdmin = (tx: Tx, person: string, kinds: string[], why: string) =>
   tx.value('select barrier.make_admin($1, $2, $3)', [person, kinds, why]);
-export const endAdmin = (tx: Tx, person: string, kind: string) => tx.rows('select barrier.end_admin($1, $2)', [person, kind]);
+export const endAdmin = (tx: Tx, person: string, kind: string) =>
+  tx.rows('select barrier.end_admin($1, $2)', [person, kind]);
 
 /** Who may read, edit or manage a region, and since when. */
 export const regionAccess = (tx: Tx, region: string) =>
@@ -45,12 +46,19 @@ export interface NewAccess {
 }
 export const giveAccess = (tx: Tx, a: NewAccess) =>
   tx.value<'done' | 'waiting'>('select barrier.give_access($1, $2, $3, $4, $5, $6)', [
-    a.region, a.person ?? null, a.group ?? null, a.permission, a.until ?? null, a.why,
+    a.region,
+    a.person ?? null,
+    a.group ?? null,
+    a.permission,
+    a.until ?? null,
+    a.why,
   ]);
 export const endAccess = (tx: Tx, id: string) => tx.rows('select barrier.end_access($1)', [id]);
 export const requestAccess = (tx: Tx, words: string) => tx.rows('select barrier.request_access($1)', [words]);
-export const passOn = (tx: Tx, request: string, region: string) => tx.rows('select barrier.pass_on($1, $2)', [request, region]);
-export const decide = (tx: Tx, id: string, approve: boolean) => tx.rows('select barrier.decide($1, $2)', [id, approve]);
+export const passOn = (tx: Tx, request: string, region: string) =>
+  tx.rows('select barrier.pass_on($1, $2)', [request, region]);
+export const decide = (tx: Tx, id: string, approve: boolean) =>
+  tx.rows('select barrier.decide($1, $2)', [id, approve]);
 
 /** What this person can decide, and what they asked for themselves. */
 export const approvals = (tx: Tx) =>
@@ -64,13 +72,11 @@ export const approvals = (tx: Tx) =>
      order by a.status = 'open' desc, a.created_at desc limit 200`,
   );
 
-export const audit = (tx: Tx, before: string | null) =>
-  tx.rows(
-    `select l.id, l.action, l.target_table, l.target_id, l.reason, l.created_at, p.name as person
-     from barrier.audit_log l left join barrier.principal p on p.id = l.principal_id
-     where $1::uuid is null or l.id < $1 order by l.id desc limit 100`,
-    [before],
-  );
+export const audit = (tx: Tx, before: string | null, person: string | null) =>
+  tx.rows('select * from barrier.audit_lines($1, $2)', [before, person]);
+/** What one person read is only visible after someone else agreed. */
+export const askLookUp = (tx: Tx, person: string, why: string) =>
+  tx.value('select barrier.ask_look_up($1, $2)', [person, why]);
 export const auditProblems = (tx: Tx) => tx.rows('select * from barrier.audit_check()');
 
 /** Who saw which item, and when. The text itself is never recorded. */

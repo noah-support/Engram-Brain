@@ -1,6 +1,25 @@
 {
-  "files": { "includes": ["**", "!**/node_modules", "!**/dist", "!plan", "!**/*.jsonl", "!apps/portal/src/components/ui"] },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!plan",
+      "!**/*.jsonl",
+      "!**/*.md",
+      "!data",
+      "!apps/portal/src/components/ui"
+    ]
+  },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } },
-  "linter": { "rules": { "recommended": true } }
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNonNullAssertion": "off" },
+      "suspicious": { "noExplicitAny": "off" },
+      "complexity": { "noImportantStyles": "off" }
+    }
+  }
 }

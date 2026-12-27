@@ -9,7 +9,14 @@ export const LoginSettings = z.object({
   clientId: z.string().min(1).max(500),
   secretRef: z.string(),
   /** Only people with an address in one of these domains can sign in. */
-  domains: z.array(z.string().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)).min(1),
+  domains: z
+    .array(
+      z
+        .string()
+        .toLowerCase()
+        .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/),
+    )
+    .min(1),
   /** Refuse an admin sign-in when the company login does not confirm a second factor. */
   requireSecondFactor: z.boolean().default(false),
 });
@@ -33,6 +40,20 @@ export class LoginError extends Error {}
 
 const twoFactors = ['mfa', 'hwk', 'otp', 'fpt', 'face', 'swk', 'sms'];
 const isLocal = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+
+/** Asks the company login for its addresses. Also used to test new settings before saving them. */
+export async function discover(
+  issuer: string,
+  clientId: string,
+  secret: string,
+): Promise<oidc.Configuration> {
+  const url = new URL(issuer);
+  if (url.protocol !== 'https:' && !isLocal(url)) throw new LoginError('The address must start with https');
+  return oidc.discovery(url, clientId, secret, undefined, {
+    execute: isLocal(url) ? [oidc.allowInsecureRequests] : [],
+    timeout: 10,
+  });
+}
 
 export class Login {
   readonly #db: Database;
@@ -59,25 +80,19 @@ export class Login {
     return value ? LoginSettings.parse(value) : null;
   }
 
-  /** Asks the company login for its addresses. Also used to test new settings before saving them. */
-  async discover(issuer: string, clientId: string, secret: string): Promise<oidc.Configuration> {
-    const url = new URL(issuer);
-    if (url.protocol !== 'https:' && !isLocal(url)) throw new LoginError('The address must start with https');
-    return oidc.discovery(url, clientId, secret, undefined, {
-      execute: isLocal(url) ? [oidc.allowInsecureRequests] : [],
-      timeout: 10,
-    });
-  }
-
   async #configuration(s: LoginSettings) {
     const id = `${s.issuer}|${s.clientId}|${s.secretRef}`;
     if (this.#known?.id === id && Date.now() - this.#known.at < 3_600_000) return this.#known.config;
-    const config = await this.discover(s.issuer, s.clientId, await this.#keys.get(s.secretRef));
+    const config = await discover(s.issuer, s.clientId, await this.#keys.get(s.secretRef));
     this.#known = { id, config, at: Date.now() };
     return config;
   }
 
-  async start(options: { strong?: boolean; code?: string; back?: string }): Promise<{ to: string; trip: string }> {
+  async start(options: {
+    strong?: boolean;
+    code?: string;
+    back?: string;
+  }): Promise<{ to: string; trip: string }> {
     const s = await this.settings();
     if (!s) throw new LoginError('The company login is not connected yet');
     const config = await this.#configuration(s);
@@ -107,7 +122,11 @@ export class Login {
     return { to: to.href, trip: sealed };
   }
 
-  async finish(query: string, sealed: string, device: string): Promise<{ token: string; back: string; hours: number }> {
+  async finish(
+    query: string,
+    sealed: string,
+    device: string,
+  ): Promise<{ token: string; back: string; hours: number }> {
     const trip = await jwtDecrypt<Trip>(sealed, this.#cookieKey).then(
       (r) => r.payload,
       () => {
@@ -126,14 +145,17 @@ export class Login {
     });
     const claims = tokens.claims()!;
     const email = typeof claims.email === 'string' ? claims.email.toLowerCase() : '';
-    if (!email || claims.email_verified === false) throw new LoginError('The company login did not confirm your address');
-    if (!s.domains.includes(email.split('@')[1] ?? '')) throw new LoginError('This account does not belong to the company');
+    if (!email || claims.email_verified === false)
+      throw new LoginError('The company login did not confirm your address');
+    if (!s.domains.includes(email.split('@')[1] ?? ''))
+      throw new LoginError('This account does not belong to the company');
     const factors = Array.isArray(claims.amr) ? claims.amr : [];
     if (trip.strong && s.requireSecondFactor && !factors.some((f) => twoFactors.includes(String(f))))
       throw new LoginError('The company login did not confirm a second factor');
 
     const token = newToken();
-    const name = typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : email.split('@')[0]!;
+    const name =
+      typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : email.split('@')[0]!;
     // An issuer gives every person an ID that never changes. An address can go to someone else later.
     const ref = `${claims.iss}|${claims.sub}`;
     const { hours, sessionId, principalId } = await this.#db.as({}, async (tx) => {
@@ -150,11 +172,14 @@ export class Login {
         : undefined;
       return { hours, sessionId, principalId: found?.principal_id as string | undefined };
     });
-    if (!sessionId || !principalId) throw new LoginError('You do not have an account here yet. Ask your admin.');
+    if (!sessionId || !principalId)
+      throw new LoginError('You do not have an account here yet. Ask your admin.');
     const who: Who = { principalId, sessionId };
-    if (trip.code) await this.#db.as(who, (tx) => tx.rows('select barrier.first_admin($1)', [hash(trip.code!)]));
+    if (trip.code)
+      await this.#db.as(who, (tx) => tx.rows('select barrier.first_admin($1)', [hash(trip.code!)]));
     // The first admin has just proved who they are, with the code of the server on top.
-    if (trip.strong || trip.code) await this.#db.as(who, (tx) => tx.rows('select barrier.mark_strong($1, 30)', [sessionId]));
+    if (trip.strong || trip.code)
+      await this.#db.as(who, (tx) => tx.rows('select barrier.mark_strong($1, 30)', [sessionId]));
     return { token, back: trip.back, hours };
   }
 
@@ -165,10 +190,15 @@ export class Login {
   }
 
   /** The first step of the setup: connect the company login with the one-time code. */
-  async connect(code: string, input: { issuer: string; clientId: string; clientSecret: string; domains: string[] }) {
-    const valid = await this.#db.as({}, (tx) => tx.value('select barrier.setup_code_valid($1)', [hash(code)]));
+  async connect(
+    code: string,
+    input: { issuer: string; clientId: string; clientSecret: string; domains: string[] },
+  ) {
+    const valid = await this.#db.as({}, (tx) =>
+      tx.value('select barrier.setup_code_valid($1)', [hash(code)]),
+    );
     if (!valid) throw new LoginError('This code is not valid');
-    await this.discover(input.issuer, input.clientId, input.clientSecret).catch((error) => {
+    await discover(input.issuer, input.clientId, input.clientSecret).catch((error) => {
       if (error instanceof LoginError) throw error;
       throw new LoginError('This address does not answer like a company login');
     });

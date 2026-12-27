@@ -44,7 +44,12 @@ export async function migrate(url: string, log: (line: string) => void = () => {
   }
 }
 
-export const databaseUsers = ['engram_web', 'engram_intake', 'engram_orchestrator', 'engram_directory'] as const;
+export const databaseUsers = [
+  'engram_web',
+  'engram_intake',
+  'engram_orchestrator',
+  'engram_directory',
+] as const;
 export type DatabaseUser = (typeof databaseUsers)[number];
 
 /** Gives each database user its password, and nothing else. */

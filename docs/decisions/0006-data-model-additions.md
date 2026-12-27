@@ -18,7 +18,7 @@ While preparing the build, some requirements turned out to have no place in the 
 | Table for AI calls | Cost and quality per step, model and region |
 | Hash of the previous line in the audit log | A removed or changed line is noticed |
 | Table for region bindings | See [0004](0004-region-bindings.md) |
-| Original date in the unique key of a stimulus | PostgreSQL requires the partition column in that key |
+| Unique key of a stimulus in a separate table | See [0007](0007-tables-split-on-the-id.md) |
 
 ## Price
 

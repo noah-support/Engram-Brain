@@ -58,7 +58,7 @@ create policy web_people on barrier.principal for select to engram_web
 create policy web_apps on barrier.principal for select to engram_web
   using (type <> 'user' and (select barrier.is_admin('connection_admin', 'system_admin', 'security_officer')));
 
-grant select on barrier.role, barrier.principal_role, barrier."grant", barrier.approval, barrier.audit_log to engram_web;
+grant select on barrier.role, barrier.principal_role, barrier."grant", barrier.approval to engram_web;
 create policy web_roles on barrier.role for select to engram_web
   using (id in (select barrier.my_roles()) or (kind = 'group' and ((select barrier.is_admin('access_admin'))
     or exists (select cortex.my_regions('manage')))));
@@ -69,8 +69,6 @@ create policy web_grants on barrier."grant" for select to engram_web
     or (select barrier.is_admin('access_admin', 'security_officer', 'auditor')));
 create policy web_approvals on barrier.approval for select to engram_web
   using (requested_by_id = (select barrier.me()) or barrier.can_decide(approval));
-create policy web_audit on barrier.audit_log for select to engram_web
-  using ((select barrier.is_admin('security_officer', 'auditor')));
 
 grant select on cortex.region, cortex.topic, cortex.schema, cortex.slot, cortex.slot_trace, cortex.slot_memory,
   cortex.review_item to engram_web;

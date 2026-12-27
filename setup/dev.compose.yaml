@@ -2,8 +2,9 @@
 name: engram-dev
 services:
   db:
-    build: ./postgres
+    build: { context: ., dockerfile: postgres/Dockerfile }
     command: postgres -c shared_preload_libraries=pg_textsearch -c fsync=off -c max_connections=300
     environment: { POSTGRES_PASSWORD: dev, POSTGRES_USER: engram_owner, POSTGRES_DB: engram }
     ports: ["127.0.0.1:55432:5432"]
-    healthcheck: { test: ["CMD", "pg_isready", "-U", "engram_owner", "-d", "engram"], interval: 1s, retries: 40 }
+    healthcheck:
+      { test: ["CMD", "pg_isready", "-U", "engram_owner", "-d", "engram"], interval: 1s, retries: 40 }

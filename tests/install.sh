@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# A real installation in Docker: install, back up, restore to a moment, update. Removes itself afterwards.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work="$(mktemp -d)"
+export ENGRAM_PROJECT=engram-install-test ENGRAM_DATA="$work/data" ENGRAM_URL="http://localhost:${PORT:-8099}" ENGRAM_YES=1 ENGRAM_NO_PULL=1
+compose() { docker compose --env-file "$ENGRAM_DATA/settings.env" -f setup/compose.yaml "$@"; }
+sql() { compose exec -T db psql -U engram_owner -d engram -Atqc "$1"; }
+fail() { echo "FAILED: $*" >&2; exit 1; }
+finish() {
+  result=$?
+  [ $result = 0 ] || ./engram logs 2>&1 | tail -80
+  compose down -v >/dev/null 2>&1 || true
+  # The backup belongs to another user, so a container empties the folder.
+  docker run --rm -v "$work:/work" alpine:3 sh -c 'rm -rf /work/data' >/dev/null 2>&1 || true
+  rmdir "$work" 2>/dev/null || true
+  exit $result
+}
+trap finish EXIT
+
+echo "1. Install"
+out=$(./engram install)
+code=$(grep -oE '[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}' <<<"$out") || fail "no one-time code"
+curl -fsS "$ENGRAM_URL/" | grep -q '<div id="root"' || fail "the portal does not open"
+curl -fsS -H 'content-type: application/json' -H "origin: $ENGRAM_URL" -d "{\"code\":\"$code\"}" "$ENGRAM_URL/api/setup/check" | grep -q true || fail "the code is refused"
+
+echo "2. The parts keep their secrets apart"
+compose exec -T web sh -c 'cat /run/engram/secrets/db_engram_owner' >/dev/null 2>&1 && fail "the web server can read the owner password"
+compose exec -T web node -e "fetch('http://db:5432').catch(()=>{});require('fs').writeFileSync('/engram/x','x')" >/dev/null 2>&1 && fail "the web server can change its own files"
+
+echo "3. Back up and check"
+./engram backup >/dev/null
+sql "select barrier.audit('test_before', 'test', null)" >/dev/null
+sleep 2
+moment=$(sql "select now()")
+sleep 2
+sql "select barrier.audit('test_after', 'test', null)" >/dev/null
+./engram check-backup | grep "can be restored" || fail "the backup check"
+
+echo "4. Restore to the moment between two changes"
+./engram restore "$moment" >/dev/null
+[ "$(sql "select string_agg(action, ',' order by action) from barrier.audit_log where action like 'test_%'")" = test_before ] || fail "the restore went to the wrong moment"
+[ "$(sql 'select count(*) from barrier.audit_check()')" = 0 ] || fail "the audit log is damaged"
+curl -fsS "$ENGRAM_URL/ready" >/dev/null || fail "Engram does not run after the restore"
+
+echo "5. Restore to the last moment"
+./engram backup >/dev/null
+sql "select barrier.audit('test_last', 'test', null)" >/dev/null
+sql "select pg_switch_wal()" >/dev/null
+sleep 5
+./engram restore >/dev/null
+[ "$(sql "select count(*) from barrier.audit_log where action = 'test_last'")" = 1 ] || fail "the last change is lost"
+
+echo "6. Update"
+./engram update | tail -1
+./engram status
+compose exec -T worker true || fail "the background work does not run"
+echo "The installation works."

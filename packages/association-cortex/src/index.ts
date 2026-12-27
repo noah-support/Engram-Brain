@@ -57,16 +57,21 @@ export const slotHistory = (tx: Tx, slot: string) =>
 
 export const createRegion = (tx: Tx, name: string, parent: string | null, sensitive: boolean) =>
   tx.value('select cortex.create_region($1, $2, $3)', [name, parent, sensitive]);
-export const renameRegion = (tx: Tx, id: string, name: string) => tx.rows('select cortex.rename_region($1, $2)', [id, name]);
+export const renameRegion = (tx: Tx, id: string, name: string) =>
+  tx.rows('select cortex.rename_region($1, $2)', [id, name]);
 export const proposeOwner = (tx: Tx, region: string, owner: string, deputy: string | null, why: string) =>
   tx.value('select cortex.propose_owner($1, $2, $3, $4)', [region, owner, deputy, why]);
-export const createSchema = (tx: Tx, s: { region: string; name: string; useWhen: string; appliesTo?: string | null }) =>
+export const createSchema = (
+  tx: Tx,
+  s: { region: string; name: string; useWhen: string; appliesTo?: string | null },
+) =>
   tx.value('select cortex.create_schema($1, $2, $3, $4)', [s.region, s.name, s.useWhen, s.appliesTo ?? null]);
 export const createSlot = (tx: Tx, schemaId: string, type: string, name: string) =>
   tx.value('select cortex.create_slot($1, $2, $3)', [schemaId, type, name]);
 export const saveSlot = (tx: Tx, slot: string, baseVersion: number, text: string) =>
   tx.value<number>('select cortex.save_slot($1, $2, $3)', [slot, baseVersion, text]);
 export const releaseSlot = (tx: Tx, slot: string) => tx.rows('select cortex.release_slot($1)', [slot]);
-export const suggest = (tx: Tx, slot: string, text: string) => tx.value('select cortex.suggest($1, $2)', [slot, text]);
+export const suggest = (tx: Tx, slot: string, text: string) =>
+  tx.value('select cortex.suggest($1, $2)', [slot, text]);
 export const decideSuggestion = (tx: Tx, id: string, accept: boolean) =>
   tx.rows('select cortex.decide_suggestion($1, $2)', [id, accept]);

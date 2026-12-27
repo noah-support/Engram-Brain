@@ -257,3 +257,38 @@ end $$;
 
 grant execute on function barrier.mark_strong(uuid, int), barrier.is_strong() to engram_web;
 grant execute on function barrier.disable_missing(text[]) to engram_directory;
+
+------------------------------------------------------------------------------- reading the audit log
+
+-- What employees read is only shown by name after a second person agreed, for one person and one day.
+create function barrier.may_look_up(person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select from barrier.approval where action = 'open_audit' and status = 'approved'
+    and requested_by_id = barrier.me() and target_id = person and decided_at > now() - interval '1 day')
+$$;
+
+create function barrier.audit_lines(before uuid, person uuid) returns table (id uuid, action text, target_table text,
+  target_id uuid, reason text, created_at timestamptz, by text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not barrier.is_admin('security_officer', 'auditor') then
+    perform barrier.refuse('Only the security officer and the auditor can read this');
+  end if;
+  if person is not null and not barrier.may_look_up(person) then
+    perform barrier.refuse('Looking up one person needs a second person first');
+  end if;
+  return query select l.id, l.action, l.target_table, l.target_id, l.reason, l.created_at,
+    case when l.action <> 'read' or person is not null then p.name end
+  from barrier.audit_log l left join barrier.principal p on p.id = l.principal_id
+  where (before is null or l.id < before) and (person is null or l.principal_id = person)
+  order by l.id desc limit 100;
+end $$;
+
+create function barrier.ask_look_up(person uuid, why text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not barrier.is_admin('security_officer') then perform barrier.refuse('Only the security officer can ask this'); end if;
+  if length(trim(coalesce(why, ''))) < 10 then raise exception 'Give a clear reason' using errcode = 'EG400'; end if;
+  return barrier.ask('open_audit', 'principal', person, null, jsonb_build_object('principal_id', person), why, 'access_admin');
+end $$;
+grant execute on function barrier.audit_lines(uuid, uuid), barrier.ask_look_up(uuid, text) to engram_web;

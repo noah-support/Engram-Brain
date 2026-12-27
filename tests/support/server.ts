@@ -8,18 +8,32 @@ import { companyLogin } from './company-login.ts';
 import { testDatabase, userUrl } from './db.ts';
 
 export const setupCode = 'first-day-code-1234';
-const url = 'http://localhost:8080';
 
 /** The whole web server on its own database, with a company login. */
-export async function testServer() {
-  const [data, company, folder] = await Promise.all([testDatabase(), companyLogin(), mkdtemp(join(tmpdir(), 'engram-'))]);
+export async function testServer(url = 'http://localhost:8080') {
+  const [data, company, folder] = await Promise.all([
+    testDatabase(),
+    companyLogin(),
+    mkdtemp(join(tmpdir(), 'engram-')),
+  ]);
   const db = new Database(userUrl('engram_web', data.name), { max: 8 });
   const directoryDb = new Database(userUrl('engram_directory', data.name), { max: 2 });
   const masterKey = 'a-master-key-for-tests-only-123456789';
   const keys = new FileKeyStore(folder, masterKey);
   const login = new Login({ db, keys, url, masterKey });
-  const app = createApp({ db, directoryDb, keys, login, log: createLog('silent'), url, scimToken: 'scim-key' });
-  await data.owner.query(`insert into barrier.setup_code values ($1, 'first_admin', now() + interval '1 hour')`, [hash(setupCode)]);
+  const app = createApp({
+    db,
+    directoryDb,
+    keys,
+    login,
+    log: createLog('silent'),
+    url,
+    scimToken: 'scim-key',
+  });
+  await data.owner.query(
+    `insert into barrier.setup_code values ($1, 'first_admin', now() + interval '1 hour')`,
+    [hash(setupCode)],
+  );
 
   function browser() {
     const jar = new Map<string, string>();
@@ -45,12 +59,18 @@ export async function testServer() {
       return { status: response.status, body: (await response.json()) as any };
     };
     return {
-      jar, go, api,
+      jar,
+      go,
+      api,
       get: async (path: string) => (await api('GET', path)).body,
       async signIn(person: string, options: { strong?: boolean; claims?: Record<string, unknown> } = {}) {
         const start = await go('GET', `/auth/start?back=/explore${options.strong ? '&strong=1' : ''}`);
         const back = company.approve(start.headers.get('location')!, {
-          sub: `id-${person}`, email: `${person}@example.com`, email_verified: true, name: person, ...options.claims,
+          sub: `id-${person}`,
+          email: `${person}@example.com`,
+          email_verified: true,
+          name: person,
+          ...options.claims,
         });
         return go('GET', back);
       },
@@ -59,14 +79,32 @@ export async function testServer() {
 
   async function install() {
     const first = browser();
-    await first.api('POST', '/setup/login', { code: setupCode, issuer: company.url, clientId: 'engram', clientSecret: 'shh', domains: ['example.com'] });
-    const { to } = (await (await first.go('POST', '/auth/setup', { code: setupCode })).json()) as { to: string };
-    await first.go('GET', company.approve(to, { sub: 'id-ann', email: 'ann@example.com', email_verified: true, name: 'ann' }));
+    await first.api('POST', '/setup/login', {
+      code: setupCode,
+      issuer: company.url,
+      clientId: 'engram',
+      clientSecret: 'shh',
+      domains: ['example.com'],
+    });
+    const { to } = (await (await first.go('POST', '/auth/setup', { code: setupCode })).json()) as {
+      to: string;
+    };
+    await first.go(
+      'GET',
+      company.approve(to, { sub: 'id-ann', email: 'ann@example.com', email_verified: true, name: 'ann' }),
+    );
     return first;
   }
 
   return {
-    data, db, directoryDb, company, app, browser, install, keys,
+    data,
+    db,
+    directoryDb,
+    company,
+    app,
+    browser,
+    install,
+    keys,
     async stop() {
       await Promise.all([db.close(), directoryDb.close(), company.stop()]);
       await data.stop();

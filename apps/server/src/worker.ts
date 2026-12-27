@@ -17,7 +17,8 @@ function every(seconds: number, name: string, job: () => Promise<unknown>) {
     if (stopping) return;
     const work = job().then(
       () => {},
-      (error) => log.error({ job: name, problem: (error as Error).name, code: (error as { code?: string }).code }),
+      (error) =>
+        log.error({ job: name, problem: (error as Error).name, code: (error as { code?: string }).code }),
     );
     running.add(work);
     await work;
@@ -45,10 +46,13 @@ every(5, 'notifications', () => db.as({}, (tx) => tx.rows('select brainstem.noti
 every(3600, 'daily', () => db.as({}, (tx) => tx.rows('select barrier.daily()')));
 every(3600, 'audit check', async () => {
   const problems = await db.as({}, (tx) => tx.rows('select * from barrier.audit_check()'));
-  if (problems.length) log.error({ job: 'audit check', problems: problems.length }, 'the audit log was changed');
+  if (problems.length)
+    log.error({ job: 'audit check', problems: problems.length }, 'the audit log was changed');
 });
 every(300, 'directory', async () => {
-  const settings = await directoryDb.as({}, (tx) => tx.value(`select value from brainstem.setting where key = 'directory'`));
+  const settings = await directoryDb.as({}, (tx) =>
+    tx.value(`select value from brainstem.setting where key = 'directory'`),
+  );
   const directory = await directoryFrom(settings, keys);
   if (directory) log.info({ job: 'directory', ...(await syncDirectory(directoryDb, directory)) });
 });

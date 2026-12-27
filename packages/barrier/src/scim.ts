@@ -16,7 +16,13 @@ const User = z.object({
   externalId: z.string().min(1).optional(),
   userName: z.string().min(1),
   displayName: z.string().optional(),
-  name: z.object({ formatted: z.string().optional(), givenName: z.string().optional(), familyName: z.string().optional() }).optional(),
+  name: z
+    .object({
+      formatted: z.string().optional(),
+      givenName: z.string().optional(),
+      familyName: z.string().optional(),
+    })
+    .optional(),
   emails: z.array(z.object({ value: z.string(), primary: bool.optional() })).optional(),
   active: bool.default(true),
 });
@@ -26,13 +32,19 @@ const Group = z.object({
   members: z.array(z.object({ value: z.uuid() })).default([]),
 });
 const Patch = z.object({
-  Operations: z.array(
-    z.object({
-      op: z.string().toLowerCase().pipe(z.enum(['add', 'replace', 'remove'])),
-      path: z.string().optional(),
-      value: z.unknown().optional(),
-    }),
-  ).min(1).max(1000),
+  Operations: z
+    .array(
+      z.object({
+        op: z
+          .string()
+          .toLowerCase()
+          .pipe(z.enum(['add', 'replace', 'remove'])),
+        path: z.string().optional(),
+        value: z.unknown().optional(),
+      }),
+    )
+    .min(1)
+    .max(1000),
 });
 
 export interface Answer {
@@ -69,15 +81,28 @@ const isId = (s: string) => z.uuid().safeParse(s).success;
 async function saveUser(tx: Tx, input: unknown, existing?: any) {
   const u = User.parse(input);
   const email = (u.emails?.find((e) => e.primary) ?? u.emails?.[0])?.value ?? u.userName;
-  const name = u.displayName || u.name?.formatted || [u.name?.givenName, u.name?.familyName].filter(Boolean).join(' ') || email;
+  const name =
+    u.displayName ||
+    u.name?.formatted ||
+    [u.name?.givenName, u.name?.familyName].filter(Boolean).join(' ') ||
+    email;
   const ref = existing?.external_ref ?? u.externalId ?? u.userName;
-  const id = await tx.value('select barrier.sync_person($1, $2, $3, $4)', [ref, email.toLowerCase(), name, u.active]);
+  const id = await tx.value('select barrier.sync_person($1, $2, $3, $4)', [
+    ref,
+    email.toLowerCase(),
+    name,
+    u.active,
+  ]);
   return showUser(await tx.one(`${userColumns} where id = $1`, [id]));
 }
 async function saveGroup(tx: Tx, input: unknown, existing?: any) {
   const g = Group.parse(input);
   const ref = existing?.directory_group_id ?? g.externalId ?? g.displayName;
-  const id = await tx.value('select barrier.sync_group($1, $2, $3)', [ref, g.displayName, g.members.map((m) => m.value)]);
+  const id = await tx.value('select barrier.sync_group($1, $2, $3)', [
+    ref,
+    g.displayName,
+    g.members.map((m) => m.value),
+  ]);
   return showGroup(await tx.one(`${groupColumns} where r.id = $1`, [id]));
 }
 
@@ -106,21 +131,33 @@ export function applyPatch(current: Record<string, any>, input: unknown): Record
     }
   }
   // Without this the old address would win from a new user name.
-  if (next.userName !== current.userName && JSON.stringify(next.emails) === JSON.stringify(current.emails)) delete next.emails;
+  if (next.userName !== current.userName && JSON.stringify(next.emails) === JSON.stringify(current.emails))
+    delete next.emails;
   return next;
 }
 
-export async function scim(db: Database, method: string, path: string, query: URLSearchParams, body: unknown): Promise<Answer> {
+export async function scim(
+  db: Database,
+  method: string,
+  path: string,
+  query: URLSearchParams,
+  body: unknown,
+): Promise<Answer> {
   const [kind, id] = path.replace(/^\/+/, '').split('/');
   if (method === 'GET' && kind === 'ServiceProviderConfig')
     return {
       status: 200,
       body: {
         schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
-        patch: { supported: true }, bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
-        filter: { supported: true, maxResults: 200 }, changePassword: { supported: false },
-        sort: { supported: false }, etag: { supported: false },
-        authenticationSchemes: [{ type: 'oauthbearertoken', name: 'Bearer token', description: 'The key from the setup' }],
+        patch: { supported: true },
+        bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+        filter: { supported: true, maxResults: 200 },
+        changePassword: { supported: false },
+        sort: { supported: false },
+        etag: { supported: false },
+        authenticationSchemes: [
+          { type: 'oauthbearertoken', name: 'Bearer token', description: 'The key from the setup' },
+        ],
       },
     };
   if (kind !== 'Users' && kind !== 'Groups') return fail(404, 'Not found');
@@ -148,10 +185,20 @@ export async function scim(db: Database, method: string, path: string, query: UR
         const start = Math.max(1, Number(query.get('startIndex')) || 1);
         const size = Math.min(200, Math.max(0, Number(query.get('count') ?? 100) || 0));
         const total = await tx.value(`select count(*) from (${columns} ${where}) x`, [wanted]);
-        const rows = await tx.rows(`${columns} ${where} order by ${idColumn} limit $2 offset $3`, [wanted, size, start - 1]);
+        const rows = await tx.rows(`${columns} ${where} order by ${idColumn} limit $2 offset $3`, [
+          wanted,
+          size,
+          start - 1,
+        ]);
         return {
           status: 200,
-          body: { schemas: [schemas.list], totalResults: total, startIndex: start, itemsPerPage: rows.length, Resources: rows.map(show) },
+          body: {
+            schemas: [schemas.list],
+            totalResults: total,
+            startIndex: start,
+            itemsPerPage: rows.length,
+            Resources: rows.map(show),
+          },
         };
       }
       const save = users ? saveUser : saveGroup;
@@ -164,9 +211,18 @@ export async function scim(db: Database, method: string, path: string, query: UR
         return { status: 201, body: await save(tx, body) };
       }
       if (method === 'PUT' && id) return { status: 200, body: await save(tx, body, existing) };
-      if (method === 'PATCH' && id) return { status: 200, body: await save(tx, applyPatch(show(existing) as Record<string, any>, body), existing) };
+      if (method === 'PATCH' && id)
+        return {
+          status: 200,
+          body: await save(tx, applyPatch(show(existing) as Record<string, any>, body), existing),
+        };
       if (method === 'DELETE' && id) {
-        if (users) await tx.value('select barrier.sync_person($1, $2, $3, false)', [existing!.external_ref ?? existing!.email, existing!.email, existing!.name]);
+        if (users)
+          await tx.value('select barrier.sync_person($1, $2, $3, false)', [
+            existing!.external_ref ?? existing!.email,
+            existing!.email,
+            existing!.name,
+          ]);
         else await tx.value('select barrier.remove_group($1)', [existing!.directory_group_id]);
         return { status: 204 };
       }

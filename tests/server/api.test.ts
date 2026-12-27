@@ -18,17 +18,33 @@ beforeAll(async () => {
 afterAll(() => s.stop());
 
 test('from an empty company to a slot that someone edits', async () => {
-  expect((await ann.api('POST', '/admin/admins', { person: ids.bob, kinds: ['access_admin', 'system_admin', 'connection_admin'] })).body.result).toBe('done');
+  expect(
+    (
+      await ann.api('POST', '/admin/admins', {
+        person: ids.bob,
+        kinds: ['access_admin', 'system_admin', 'connection_admin'],
+      })
+    ).body.result,
+  ).toBe('done');
   const region = (await ann.api('POST', '/regions', { name: 'Sales' })).body.id;
   expect((await ann.api('POST', `/regions/${region}/owner`, { owner: ids.cas })).body.result).toBe('waiting');
   const asked = (await cas.get('/approvals')).find((a: any) => a.can_decide);
   expect(asked).toMatchObject({ action: 'accept_ownership', region: 'Sales' });
   expect((await cas.api('POST', `/approvals/${asked.id}`, { approve: true })).status).toBe(200);
   const schema = (await cas.api('POST', '/schemas', { region, name: 'Pricing' })).body.id;
-  const slot = (await cas.api('POST', `/schemas/${schema}/slots`, { type: 'knowledge', name: 'Knowledge' })).body.id;
-  expect((await cas.api('PUT', `/slots/${slot}`, { baseVersion: 1, text: 'We charge 12.' })).body.version).toBe(2);
-  expect((await cas.api('PUT', `/slots/${slot}`, { baseVersion: 1, text: 'We charge 13.' })).status).toBe(409);
-  expect((await cas.get(`/schemas/${schema}`)).slots[0]).toMatchObject({ content_md: 'We charge 12.', locked_by: 'cas', can_edit: true });
+  const slot = (await cas.api('POST', `/schemas/${schema}/slots`, { type: 'knowledge', name: 'Knowledge' }))
+    .body.id;
+  expect(
+    (await cas.api('PUT', `/slots/${slot}`, { baseVersion: 1, text: 'We charge 12.' })).body.version,
+  ).toBe(2);
+  expect((await cas.api('PUT', `/slots/${slot}`, { baseVersion: 1, text: 'We charge 13.' })).status).toBe(
+    409,
+  );
+  expect((await cas.get(`/schemas/${schema}`)).slots[0]).toMatchObject({
+    content_md: 'We charge 12.',
+    locked_by: 'cas',
+    can_edit: true,
+  });
 
   // Someone without access gets the same answer as for something that does not exist.
   const hidden = await eve.api('GET', `/schemas/${schema}`);
@@ -36,25 +52,51 @@ test('from an empty company to a slot that someone edits', async () => {
   expect(await eve.get('/explore')).toEqual({ regions: [], schemas: [] });
   expect(await eve.get(`/slots/${slot}/history`)).toEqual([]);
 
-  expect((await cas.api('POST', `/regions/${region}/access`, { person: ids.eve, permission: 'read' })).body.result).toBe('done');
+  expect(
+    (await cas.api('POST', `/regions/${region}/access`, { person: ids.eve, permission: 'read' })).body.result,
+  ).toBe('done');
   expect((await eve.get('/explore')).schemas).toHaveLength(1);
   expect((await eve.api('PUT', `/slots/${slot}`, { baseVersion: 2, text: 'x' })).status).toBe(403);
   const suggestion = (await eve.api('POST', `/slots/${slot}/suggestions`, { text: 'We charge 14.' })).body.id;
   expect((await cas.api('POST', `/suggestions/${suggestion}`, { accept: true })).status).toBe(200);
   expect((await eve.get(`/slots/${slot}/history`)).map((h: any) => h.version)).toEqual([3, 2, 1]);
 
+  // The log shows that something was read. By whom needs a reason and a second person.
   const lines = await ann.get('/admin/audit');
-  expect(lines.some((l: any) => l.action === 'read' && l.target_id === schema && l.person === 'cas')).toBe(true);
+  expect(lines.find((l: any) => l.action === 'read' && l.target_id === schema)).toMatchObject({ by: null });
+  expect(lines.find((l: any) => l.action === 'create_schema')).toMatchObject({ by: 'cas' });
+  const look = () => ann.api('GET', `/admin/audit?person=${ids.cas}`);
+  expect((await look()).status).toBe(403);
+  expect((await ann.api('POST', '/admin/audit/people', { person: ids.cas, why: 'short' })).status).toBe(400);
+  const ask = (
+    await ann.api('POST', '/admin/audit/people', {
+      person: ids.cas,
+      why: 'Account may be stolen, see incident 12',
+    })
+  ).body.id;
+  expect((await ann.api('POST', `/approvals/${ask}`, { approve: true })).status).toBe(403);
+  expect((await bob.api('POST', `/approvals/${ask}`, { approve: true })).status).toBe(200);
+  expect((await look()).body.some((l: any) => l.action === 'read' && l.by === 'cas')).toBe(true);
   expect(await ann.get('/admin/audit/check')).toEqual([]);
-  expect(await cas.get(`/dashboard?region=${region}`)).toMatchObject({ schemas: 1, slots: 1, open_suggestions: 0 });
+  expect(await cas.get(`/dashboard?region=${region}`)).toMatchObject({
+    schemas: 1,
+    slots: 1,
+    open_suggestions: 0,
+  });
   expect((await cas.api('GET', '/dashboard')).status).toBe(403);
 });
 
 test('wrong input gives a clear answer and never a server error', async () => {
   const tries: [string, string, unknown?][] = [
-    ['GET', '/schemas/1'], ['POST', '/regions', {}], ['POST', '/regions', { name: ' ' }], ['POST', '/regions', { name: 'sales' }],
-    ['POST', '/schemas', { region: crypto.randomUUID(), name: 'x' }], ['PUT', `/slots/${crypto.randomUUID()}`, { baseVersion: 1, text: 'x' }],
-    ['POST', '/regions', { name: 'x', parent: crypto.randomUUID() }], ['POST', '/attributes', { name: 'x' }], ['GET', '/nothing'],
+    ['GET', '/schemas/1'],
+    ['POST', '/regions', {}],
+    ['POST', '/regions', { name: ' ' }],
+    ['POST', '/regions', { name: 'sales' }],
+    ['POST', '/schemas', { region: crypto.randomUUID(), name: 'x' }],
+    ['PUT', `/slots/${crypto.randomUUID()}`, { baseVersion: 1, text: 'x' }],
+    ['POST', '/regions', { name: 'x', parent: crypto.randomUUID() }],
+    ['POST', '/attributes', { name: 'x' }],
+    ['GET', '/nothing'],
   ];
   for (const [method, path, body] of tries) {
     const r = await ann.api(method, path, body);
@@ -65,19 +107,30 @@ test('wrong input gives a clear answer and never a server error', async () => {
 });
 
 test('the key of an app never comes back and is not in the database', async () => {
-  const made = await ann.api('POST', '/admin/connections', { system: 'slack', name: 'Slack', mode: 'push', secret: 'xoxb-very-secret' });
+  const made = await ann.api('POST', '/admin/connections', {
+    system: 'slack',
+    name: 'Slack',
+    mode: 'push',
+    secret: 'xoxb-very-secret',
+  });
   expect(made.status).toBe(201);
   const ref = await s.data.one('select secret_ref from senses.connection');
   expect(ref).not.toContain('secret');
   expect(await s.keys.get(ref)).toBe('xoxb-very-secret');
-  expect(JSON.stringify([await ann.get('/admin/connections'), await ann.get('/admin/settings')])).not.toMatch(/xoxb|secretRef/);
+  expect(JSON.stringify([await ann.get('/admin/connections'), await ann.get('/admin/settings')])).not.toMatch(
+    /xoxb|secretRef/,
+  );
 });
 
 test('types: only the owner approves a new one', async () => {
-  const t = (await ann.api('POST', '/types', { name: 'Vessel', definition: 'A ship', owner: ids.cas })).body.id;
+  const t = (await ann.api('POST', '/types', { name: 'Vessel', definition: 'A ship', owner: ids.cas })).body
+    .id;
   expect((await ann.api('POST', `/types/${t}/approve`, {})).status).toBe(403);
   expect((await cas.api('POST', `/types/${t}/approve`, {})).status).toBe(200);
-  expect((await eve.get('/types')).find((x: any) => x.name === 'Vessel')).toMatchObject({ status: 'active', can_manage: false });
+  expect((await eve.get('/types')).find((x: any) => x.name === 'Vessel')).toMatchObject({
+    status: 'active',
+    can_manage: false,
+  });
 });
 
 test('the status page works for everyone and gives nothing away', async () => {

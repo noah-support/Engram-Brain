@@ -34,10 +34,10 @@ export class Database {
     let broken: Error | undefined;
     try {
       await client.query('begin');
-      await client.query(`select set_config('app.principal_id', $1, true), set_config('app.session_id', $2, true)`, [
-        who.principalId ?? '',
-        who.sessionId ?? '',
-      ]);
+      await client.query(
+        `select set_config('app.principal_id', $1, true), set_config('app.session_id', $2, true)`,
+        [who.principalId ?? '', who.sessionId ?? ''],
+      );
       const tx: Tx = {
         rows: async (sql, args) => (await client.query(sql, args)).rows,
         one: async (sql, args) => (await client.query(sql, args)).rows[0],

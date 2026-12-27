@@ -11,7 +11,8 @@ export const passwords: Record<DatabaseUser, string> = {
   engram_orchestrator: 'orchestrator',
   engram_directory: 'directory',
 };
-export const userUrl = (user: DatabaseUser, db: string) => `postgres://${user}:${passwords[user]}@${host}/${db}`;
+export const userUrl = (user: DatabaseUser, db: string) =>
+  `postgres://${user}:${passwords[user]}@${host}/${db}`;
 
 export type Row = Record<string, any>;
 
@@ -38,7 +39,12 @@ export async function testDatabase() {
     return p;
   };
 
-  async function run(user: DatabaseUser, person: string | null, sql: string, args: unknown[] = []): Promise<Row[]> {
+  async function run(
+    user: DatabaseUser,
+    person: string | null,
+    sql: string,
+    args: unknown[] = [],
+  ): Promise<Row[]> {
     const c = await pool(user).connect();
     try {
       await c.query('begin');
@@ -73,7 +79,10 @@ export async function testDatabase() {
     async admin(person: string, ...kinds: string[]) {
       await owner.query(
         `insert into barrier.principal_role select $1, id from barrier.role where kind = any ($2) on conflict do nothing`,
-        [person, kinds.length ? kinds : ['system_admin', 'access_admin', 'connection_admin', 'security_officer']],
+        [
+          person,
+          kinds.length ? kinds : ['system_admin', 'access_admin', 'connection_admin', 'security_officer'],
+        ],
       );
     },
     async region(name: string, ownerId?: string, parent?: string, sensitive = false): Promise<string> {
