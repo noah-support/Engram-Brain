@@ -72,7 +72,7 @@ An admin will link each part of an app, such as a channel, a folder or an API ro
 
 ## Become a contributor
 
-Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/engram/labels/good%20first%20issue), or open one yourself. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. A guide for building connectors follows with the Slack connector.
+Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. A guide for building connectors follows with the Slack connector.
 
 ## Become a partner company
 
