@@ -1,0 +1,41 @@
+# Contributing
+
+Thank you for helping. Engram Brain is in an early stage, so the most useful contributions right now are questions, reviews of the design and small, focused changes.
+
+## What is welcome
+
+- Bug reports with steps to reproduce them.
+- Improvements to the documentation, especially where something was unclear to you.
+- Test cases: a message or record, and what should be learned from it. Use invented data only.
+- Connectors for other apps, once the connector guide is published.
+
+Please open an issue before you start on something large. That way nobody builds the same thing twice, and you know beforehand whether it fits.
+
+## Never include real company data
+
+Do not put real messages, names of clients, keys or passwords in an issue, a test or a pull request. Everything in this repository is public.
+
+## Set up the code
+
+There is no application code to run yet. The steps will appear here together with the first code.
+
+## Send in a change
+
+1. Fork the repository and create a branch.
+2. Keep the change small and about one thing.
+3. Add or update tests when behaviour changes.
+4. Explain in the pull request what changes and why.
+
+A maintainer reviews every pull request. Changes to access control, security or the way facts are decided get a second review.
+
+## Rules that no change may break
+
+- Only code decides what is true and who may see it. An AI model never does.
+- AI steps have no tools and no access to the database.
+- Every fact keeps its source.
+- Engram never judges people.
+- Engram never writes to a connected app.
+
+## Licence of your contribution
+
+By contributing, you agree that your work is published under the licence of this repository, [AGPL-3.0](LICENSE).
