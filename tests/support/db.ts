@@ -25,10 +25,16 @@ export async function testDatabase() {
   await admin.query(`create database ${name} template ${template}`);
   await admin.query('select pg_advisory_unlock(7100)');
   const owner = new pg.Pool({ connectionString: ownerUrl(name), max: 4 });
+  // The database is dropped at the end, which breaks idle connections.
+  owner.on('error', () => {});
   const pools = new Map<DatabaseUser, pg.Pool>();
   const pool = (user: DatabaseUser) => {
     let p = pools.get(user);
-    if (!p) pools.set(user, (p = new pg.Pool({ connectionString: userUrl(user, name), max: 6 })));
+    if (!p) {
+      p = new pg.Pool({ connectionString: userUrl(user, name), max: 6 });
+      p.on('error', () => {});
+      pools.set(user, p);
+    }
     return p;
   };
 
