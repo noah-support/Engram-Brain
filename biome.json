@@ -1,0 +1,6 @@
+{
+  "files": { "includes": ["**", "!**/node_modules", "!**/dist", "!plan", "!**/*.jsonl", "!apps/portal/src/components/ui"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "always" } },
+  "linter": { "rules": { "recommended": true } }
+}
