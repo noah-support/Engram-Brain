@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronRight, Layers, Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ago, type Data, t } from '../api.ts';
+import { useMe } from '../main.tsx';
 import { Button, Drawer, Empty, Form, Input, Load, SearchBox, Select, useSay, useSend } from '../ui.tsx';
 
 export function Explore() {
@@ -23,6 +24,7 @@ export function tree(regions: Data[]): Data[] {
 
 function Inner({ regions, schemas }: Data) {
   const { region } = useSearch({ strict: false }) as Data;
+  const me = useMe();
   const go = useNavigate();
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<'schema' | 'ask' | null>(null);
@@ -99,7 +101,9 @@ function Inner({ regions, schemas }: Data) {
           {here && !here.can_read ? (
             <Empty title={t('You can manage this region, but not read it')}>
               {t(
-                'Admins see the name of a region and who owns it. Only the owner gives access to what is in it.',
+                me.super
+                  ? 'You can give yourself access under People and access. That stays in the log.'
+                  : 'Admins see the name of a region and who owns it. Only the owner gives access to what is in it.',
               )}
             </Empty>
           ) : schemas.length === 0 ? (
@@ -108,10 +112,12 @@ function Inner({ regions, schemas }: Data) {
                 {mayAdd.length
                   ? t('Make the first schema. It bundles what people must know about one activity.')
                   : t(
-                      'You see the knowledge of the regions you may read. If you miss something, ask for it.',
+                      me.super
+                        ? 'You see the knowledge of the regions you own or may read. Under People and access you can make regions and give yourself access.'
+                        : 'You see the knowledge of the regions you may read. If you miss something, ask for it.',
                     )}
               </p>
-              {!mayAdd.length && (
+              {!mayAdd.length && !me.super && (
                 <Button className="mt-4" onClick={() => setOpen('ask')}>
                   {t('Ask for access')}
                 </Button>
@@ -144,7 +150,7 @@ function Inner({ regions, schemas }: Data) {
                 ))}
               </ul>
               {shown.length === 0 && <p className="py-6 text-muted">{t('Nothing matches this filter.')}</p>}
-              <p className="mt-6 text-sm text-muted">
+              <p className="mt-6 text-sm text-muted" hidden={me.super}>
                 {t('Do you miss something?')}{' '}
                 <button
                   type="button"

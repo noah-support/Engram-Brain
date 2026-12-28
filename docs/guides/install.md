@@ -13,8 +13,8 @@ Use your own address. It must point to the server, and ports 80 and 443 must be 
 At the end you see a one-time code. Open the address in your browser and enter it. There you:
 
 1. connect your company login (Google Workspace, Microsoft Entra ID or another login with OpenID Connect);
-2. sign in, which makes you the first admin;
-3. name a second admin, because risky actions always need two people;
+2. sign in, which makes you the super admin;
+3. name another admin if you like, for when you are away;
 4. make the first regions and name their owners.
 
 > [!IMPORTANT]
@@ -46,7 +46,8 @@ Codes go by mail if you fill in a mail server. Without one, you make a code on t
 | What | Command |
 | --- | --- |
 | Make three invented people, on an empty installation | `./engram test-people` |
-| Connect or change the mail server | `./engram mail smtp.example.com 587 engram@example.com <user name> < password.txt` |
+| Delete everything and start empty | `./engram wipe` |
+| Connect or change the mail server, for codes and news | `./engram mail smtp.example.com 587 engram@example.com <user name> < password.txt` |
 | Change who may sign in, or switch to the test sign-in | `./engram test-login example.com guest@elsewhere.com` |
 | Connect the company login, and delete all passwords | `./engram login <address> <client ID> example.com < client-secret.txt` |
 
@@ -91,6 +92,7 @@ The keys of connected apps are in `data/backup/keys`, still encrypted.
 | --- | --- |
 | Is everything running? | `./engram status` and the page `/status` |
 | What went wrong? | `./engram logs` |
+| The super admin has left | `./engram super-admin ann@example.com` |
 | The one-time code has expired | `./engram setup-code` |
 | Nobody can sign in, because the company login changed | `./engram login <address> <client ID> example.com < client-secret.txt` |
 

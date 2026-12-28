@@ -154,19 +154,21 @@ describe('writing', () => {
 describe('giving access', () => {
   test('an admin cannot give themselves access, in any way', async () => {
     const tries: [string, unknown[]][] = [
-      [`select cortex.propose_owner($1, $2, null, 'mine')`, [sales, ann]],
       [`select barrier.make_admin($1, '{auditor}', 'me')`, [ann]],
       [`select cortex.create_schema($1, 'x', '', null)`, [sales]],
       [`select cortex.save_slot($1, 3, 'x')`, [slot]],
     ];
     for (const [sql, args] of tries) await expect(db.as(ann, sql, args), sql).rejects.toMatchObject(refused);
     await db.as(ann, `select barrier.give_access($1, $2, null, 'read', null, 'curious')`, [sales, ann]);
-    const a = await db.one(
-      `select id from barrier.approval where status = 'open' and action = 'grant_access' and requested_by_id = $1`,
+    await db.as(ann, `select cortex.propose_owner($1, $2, null, 'mine')`, [sales, ann]);
+    const asked = await db.owner.query(
+      `select id from barrier.approval where status = 'open' and requested_by_id = $1`,
       [ann],
     );
-    for (const p of [ann, bob, dee, eve])
-      await expect(db.as(p, 'select barrier.decide($1, true)', [a])).rejects.toMatchObject(refused);
+    expect(asked.rows).toHaveLength(2);
+    for (const { id } of asked.rows)
+      for (const p of [ann, bob, dee, eve])
+        await expect(db.as(p, 'select barrier.decide($1, true)', [id])).rejects.toMatchObject(refused);
     expect(await count(ann, 'cortex.schema')).toBe(0);
   });
   test('the owner decides on a request that an admin passes on, and it then works', async () => {
@@ -186,21 +188,49 @@ describe('giving access', () => {
     expect(await count(eve, 'cortex.schema')).toBe(1);
     await expect(db.as(cas, 'select barrier.decide($1, true)', [a])).rejects.toMatchObject(refused);
   });
-  test('a new owner has no rights before accepting', async () => {
-    const hal = await db.person('hal');
-    const legal = await db.region('Legal');
-    await db.as(ann, `select cortex.propose_owner($1, $2, null, 'new')`, [legal, hal]);
-    await expect(db.as(hal, `select cortex.create_schema($1, 'x', '', null)`, [legal])).rejects.toMatchObject(
-      refused,
-    );
-    const a = await db.one(`select id from barrier.approval where needs_person_id = $1`, [hal]);
-    await expect(db.as(bob, 'select barrier.decide($1, true)', [a])).rejects.toMatchObject(refused);
-    await db.as(hal, 'select barrier.decide($1, true)', [a]);
+  test('an admin names someone else as owner of an empty region, but never themselves', async () => {
+    const [hal, legal] = [await db.person('hal'), await db.region('Legal')];
+    const propose = async (who: string, owner: string, deputy: string | null = null) =>
+      (await db.as(who, `select cortex.propose_owner($1, $2, $3, '') r`, [legal, owner, deputy]))[0]!.r;
+    // Also not as the stand-in, and not when someone else asks it for them.
+    expect(await propose(bob, bob)).toBe('waiting');
+    expect(await propose(bob, hal, bob)).toBe('waiting');
+    const asked = (await db.owner.query(`select id from barrier.approval where region_id = $1`, [legal]))
+      .rows;
+    expect(asked).toHaveLength(2);
+    for (const a of asked)
+      for (const p of [bob, hal, cas, eve])
+        await expect(db.as(p, 'select barrier.decide($1, true)', [a.id])).rejects.toMatchObject(refused);
+    expect((await db.as(bob, 'select barrier.waits_for($1) w', [asked[0].id]))[0]!.w).toEqual(['ann']);
+    expect((await db.as(eve, 'select barrier.waits_for($1) w', [asked[0].id]))[0]!.w).toBeNull();
+    expect(await db.as(eve, 'select * from barrier.region_requests()')).toEqual([]);
+    expect(await db.one('select owner_id from cortex.region where id = $1', [legal])).toBeNull();
+    expect(await propose(ann, hal)).toBe('done');
     await db.as(hal, `select cortex.create_schema($1, 'x', '', null)`, [legal]);
+  });
+  test('the owner and the stand-in are two different people, and a stand-in cannot replace the owner', async () => {
+    const [ina, jon] = [await db.person('ina'), await db.person('jon')];
+    const region = await db.region('Support', ina);
+    const propose = (who: string, owner: string, deputy: string | null) =>
+      db.as(who, `select cortex.propose_owner($1, $2, $3, '') r`, [region, owner, deputy]);
+    await expect(propose(ina, ina, ina)).rejects.toMatchObject({ code: 'EG400' });
+    await expect(
+      db.owner.query('update cortex.region set deputy_id = owner_id where id = $1', [region]),
+    ).rejects.toMatchObject({ code: '23514' });
+    expect((await propose(ina, ina, jon))[0]!.r).toBe('done');
+    expect((await propose(jon, jon, null))[0]!.r).toBe('waiting');
+    const a = await db.one(`select id from barrier.approval where region_id = $1 and status = 'open'`, [
+      region,
+    ]);
+    await expect(db.as(jon, 'select barrier.decide($1, true)', [a])).rejects.toMatchObject(refused);
+    expect(await db.one('select owner_id from cortex.region where id = $1', [region])).toBe(ina);
   });
   test('taking over a region with knowledge needs its present owner', async () => {
     await db.as(ann, `select cortex.propose_owner($1, $2, null, 'reorganisation')`, [sales, bob]);
-    const a = await db.one(`select id from barrier.approval where action = 'assign_owner'`);
+    const a = await db.one(
+      `select id from barrier.approval where action = 'assign_owner' and payload ->> 'owner_id' = $1 and region_id = $2`,
+      [bob, sales],
+    );
     await expect(db.as(bob, 'select barrier.decide($1, true)', [a])).rejects.toMatchObject(refused);
     await db.as(cas, 'select barrier.decide($1, false)', [a]);
     expect(await db.one('select owner_id from cortex.region where id = $1', [sales])).toBe(cas);
@@ -298,19 +328,74 @@ describe('risky actions need two people', () => {
     await db.as(dee, 'select barrier.decide($1, true)', [a]);
     expect(Number(await db.one('select count(*) from senses.region_binding'))).toBe(1);
   });
-  test('there are always at least two admins', async () => {
-    await db.owner.query(
-      `delete from barrier.principal_role where principal_id = $1 and role_id = (select id from barrier.role where kind = 'access_admin')`,
-      [dee],
+});
+
+describe('the super admin', () => {
+  let sue: string, gil: string;
+  beforeAll(async () => {
+    [sue, gil] = [await db.person('sue'), await db.person('gil')];
+    await db.admin(sue, 'super_admin');
+  });
+  const result = async (sql: string, args: unknown[] = []) =>
+    Object.values((await db.as(sue, sql, args))[0]!)[0];
+  test('does alone what other admins need a second person for, and all of it is in the log', async () => {
+    const region = await db.region('Board', dee);
+    const conn = await result(`select senses.add_connection('slack', 'Slack 2', 'push', 'secret', '')`);
+    expect(await db.one('select status from senses.connection where id = $1', [conn])).toBe('active');
+    expect(await result(`select senses.bind_region($1, 'space', 'C9', $2, '')`, [conn, region])).toBe('done');
+    expect(await result(`select brainstem.change_setting('test.weight', '3', '')`)).toBe('done');
+    expect(await result(`select barrier.make_admin($1, '{auditor}', '')`, [gil])).toBe('done');
+    // Reading is not automatic. It takes a step that everyone can find back.
+    expect(await count(sue, 'cortex.schema')).toBe(0);
+    expect(await result(`select barrier.give_access($1, $2, null, 'read', null, '')`, [sales, sue])).toBe(
+      'done',
     );
-    await expect(db.as(ann, `select barrier.end_admin($1, 'access_admin')`, [bob])).rejects.toMatchObject(
+    expect(await count(sue, 'cortex.schema')).toBe(1);
+    expect(await result(`select cortex.propose_owner($1, $2, null, '')`, [region, sue])).toBe('done');
+    const lines = (await db.as(sue, 'select action from barrier.audit_lines(null, null)')).map(
+      (l) => l.action,
+    );
+    for (const what of [
+      'connect_app',
+      'bind_region',
+      'change_setting',
+      'make_admin',
+      'grant_access',
+      'assign_owner',
+    ])
+      expect(lines).toContain(`alone.${what}`);
+    expect(await count(sue, 'barrier.approval where requested_by_id = barrier.me()')).toBe(0);
+  });
+  test('decides on every request of someone else', async () => {
+    await db.as(ann, `select barrier.give_access($1, $2, null, 'read', null, '')`, [finance, gil]);
+    const a = await db.one(
+      `select id from barrier.approval where status = 'open' and payload ->> 'principal_id' = $1`,
+      [gil],
+    );
+    await db.as(sue, 'select barrier.decide($1, true)', [a]);
+    expect(await db.as(gil, `select cortex.my_regions('read') r`)).toEqual([{ r: finance }]);
+  });
+  test('cannot be named or removed by another admin, and there is always one', async () => {
+    for (const sql of [
+      `select barrier.make_admin($1, '{super_admin}', '')`,
+      `select barrier.make_admin($1, '{auditor,super_admin}', '')`,
+    ])
+      await expect(db.as(ann, sql, [bob])).rejects.toMatchObject(refused);
+    for (const who of [ann, sue])
+      await expect(db.as(who, `select barrier.end_admin($1, 'super_admin')`, [sue])).rejects.toMatchObject(
+        refused,
+      );
+    await db.as(sue, `select barrier.make_admin($1, '{super_admin}', '')`, [gil]);
+    await db.as(sue, `select barrier.end_admin($1, 'super_admin')`, [sue]);
+    expect(await result('select barrier.is_admin($1)', ['auditor'])).toBe(false);
+    await expect(db.as(sue, `select barrier.decide($1, true)`, [crypto.randomUUID()])).rejects.toMatchObject(
       refused,
     );
   });
 });
 
 describe('the first day', () => {
-  test('the code works once, and the first admin names the second one', async () => {
+  test('the code works once, and the first person is the super admin', async () => {
     const fresh = await testDatabase();
     try {
       const [one, two, three] = [
@@ -328,15 +413,13 @@ describe('the first day', () => {
       ).rejects.toMatchObject(refused);
       await fresh.as(one, 'select barrier.first_admin($1)', [code]);
       await expect(fresh.as(two, 'select barrier.first_admin($1)', [code])).rejects.toMatchObject(refused);
-      await expect(
-        fresh.as(one, `select senses.add_connection('slack', 'Slack', 'push', null, '')`),
-      ).rejects.toMatchObject(refused);
-      const name = async (p: string) =>
+      expect((await fresh.as(one, `select barrier.is_admin('super_admin') r`))[0]!.r).toBe(true);
+      const name = async (by: string, p: string) =>
         (
-          await fresh.as(one, `select barrier.make_admin($1, '{access_admin,connection_admin}', '') r`, [p])
+          await fresh.as(by, `select barrier.make_admin($1, '{access_admin,connection_admin}', '') r`, [p])
         )[0]!.r;
-      expect(await name(two)).toBe('done');
-      expect(await name(three)).toBe('waiting');
+      expect(await name(one, two)).toBe('done');
+      expect(await name(two, three)).toBe('waiting');
     } finally {
       await fresh.stop();
     }

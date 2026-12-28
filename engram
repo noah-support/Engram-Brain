@@ -98,6 +98,27 @@ case "${1:-help}" in
   login) need_install; shift; manage login "$@" ;;
   test-login) need_install; shift; manage test-login "$@" ;;
   test-people) need_install; shift; manage test-people "$@" ;;
+  super-admin) need_install; shift; manage super-admin "$@" ;;
+  wipe)
+    need_install
+    result=0; manage may-wipe >/dev/null 2>&1 || result=$?
+    [ "$result" != 3 ] || stop_with "This installation uses a company login, so it is not a test. Nothing changed."
+    [ "$result" = 0 ] || stop_with "Engram has to run first, to check that this is a test installation: ./engram start"
+    say "This deletes everything in this test installation: people, regions, facts, keys of connected apps, and all backups." \
+      "The address and settings.env stay. This cannot be undone."
+    if [ "${ENGRAM_YES:-}" != 1 ]; then
+      read -r -p "Type wipe to go on: " answer
+      [ "$answer" = wipe ] || stop_with "Nothing changed."
+    fi
+    compose stop >/dev/null 2>&1
+    # Only what Engram made itself, in case the folder for backups holds more.
+    compose run --rm --no-deps -T --user root --entrypoint sh backup -c 'rm -rf /backup/database /backup/keys' >/dev/null 2>&1 \
+      || stop_with "The backups could not be deleted. Nothing else changed. Start again with: ./engram start"
+    compose down -v >/dev/null 2>&1
+    start
+    say "Engram is empty and runs at $(setting ENGRAM_URL)" "For three test people: ./engram test-people you@example.com" \
+      "Or set it up in the browser, with this one-time code: $(manage setup-code | tail -1)"
+    ;;
   mail) need_install; shift; manage mail "$@" ;;
   sign-in-code) need_install; shift; manage sign-in-code "$@" ;;
   backup) need_install; compose exec -T backup backup.sh now ;;
@@ -144,7 +165,9 @@ case "${1:-help}" in
       "  login         Connect another company login, when nobody can sign in any more" \
       "  test-login    Only for testing: sign in with a password and a code" \
       "  test-people   Only for testing: make three invented people, Ann, Bob and Eve" \
-      "  mail          The mail server that sends those codes" \
+      "  wipe          Only for testing: delete everything and start empty" \
+      "  super-admin   Make someone a super admin, when the last one has left" \
+      "  mail          The mail server that sends codes and news" \
       "  sign-in-code  Show a code here, when there is no mail server" \
       "  backup        Make a backup now. Engram also does this every day" \
       "  check-backup  Restore the last backup next to the real one and compare" \

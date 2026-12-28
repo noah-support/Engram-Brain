@@ -70,4 +70,12 @@ code=$(./engram sign-in-code ann@example.com | tail -1)
 post /auth/password/code "{\"code\":\"$code\"}" | grep -q '"to"' || fail "the code from the server is refused"
 rm "$work/headers"
 
+echo "9. Emptying a test installation"
+sql "select 1 from barrier.principal" | grep -q 1 || fail "there was nobody to delete"
+./engram wipe >/dev/null
+[ "$(sql "select count(*) from barrier.principal")" = 0 ] || fail "there are still people"
+./engram test-people >/dev/null || fail "no test people after emptying"
+./engram backup | grep -q "Backup made" || fail "no backup after emptying"
+./engram check-backup | grep -q "can be restored" || fail "the backup check after emptying"
+
 echo "The installation works."

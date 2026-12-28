@@ -58,7 +58,7 @@ export function Sources() {
             {list.length === 0 && (
               <Empty title={t('No apps yet')}>
                 {t(
-                  'Engram learns from the apps your company already uses. Two admins are needed to connect one.',
+                  'Engram learns from the apps your company already uses. An admin connects one, and a second admin or the super admin approves it.',
                 )}
               </Empty>
             )}
@@ -334,8 +334,8 @@ function WorkForm({
 function Connect({ done }: { done: () => void }) {
   const say = useSay();
   const [f, setF] = useState({ name: 'Slack', secret: '', signing: '', why: '' });
-  const send = useSend(() => {
-    say(t('Saved. A second admin has to approve it.'));
+  const send = useSend((r) => {
+    say(r.result === 'waiting' ? t('Saved. A second admin has to approve it.') : t('Connected'));
     done();
   });
   return (

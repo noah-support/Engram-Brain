@@ -12,7 +12,7 @@ An admin chooses a provider and a model for each kind of work: reading messages,
 
 `packages/orchestrator/src/model.ts` is the only file that talks to a provider. It uses the Vercel AI SDK, which knows the differences between them.
 
-- A new provider, address or model needs a second admin. That person sees where the text will go.
+- A new provider, address or model needs a second admin, unless a [super admin](0013-a-super-admin.md) does it. That person sees where the text will go.
 - Before a model is saved, Engram asks it one small invented question. A model that cannot answer in a fixed form is refused.
 - Requests never follow to another address. OpenAI and xAI are told not to keep them.
 - A refusal, a cut-off answer or an answer in the wrong form counts as “I do not know”. Engram never sends the text to another provider on its own.

@@ -1,4 +1,4 @@
-import type { Row, Tx } from '@engram/brainstem';
+import type { Database, Row, Tx } from '@engram/brainstem';
 
 export const dashboard = (tx: Tx, region: string | null) => tx.value('select recall.dashboard($1)', [region]);
 export const notifications = (tx: Tx) =>
@@ -8,6 +8,52 @@ export const notifications = (tx: Tx) =>
   );
 export const markRead = (tx: Tx) =>
   tx.rows('update brainstem.notification set read_at = now() where read_at is null');
+export const countUnread = (tx: Tx) =>
+  tx.value<number>('select count(*)::int from brainstem.notification where read_at is null');
+
+const mailTexts: Record<string, [subject: string, text: string, page: string]> = {
+  to_decide: [
+    'Something waits for your decision',
+    'Someone asked for something that you can approve or refuse.',
+    '/people?tab=requests',
+  ],
+  approved: ['Your request is approved', 'What you asked for is approved.', '/people?tab=requests'],
+  refused: ['Your request is refused', 'What you asked for is refused.', '/people?tab=requests'],
+  got_access: ['You have new access', 'You can now read more.', '/explore'],
+  now_owner: ['You own a region', 'You now decide who may read this part of the company.', '/people'],
+  now_admin: ['You are an admin', 'You now help to manage this installation.', '/people'],
+  secret_found: [
+    'A password or key was posted',
+    'Someone posted a password, key or card number in a connected app. It was not kept here, but the app still shows it.',
+    '/account',
+  ],
+};
+/** Sends news by mail. The mail never says what it is about, because a mailbox has other rules than Engram. */
+export async function mailNews(
+  db: Database,
+  parts: {
+    url: string;
+    product: string;
+    send: (to: string, subject: string, text: string) => Promise<void>;
+    failed?: (error: Error) => void;
+  },
+): Promise<number> {
+  const mails = await db.as({}, (tx) => tx.rows('select * from brainstem.take_mails()'));
+  let sent = 0;
+  for (const m of mails) {
+    const [subject, text, page] = mailTexts[m.kind]!;
+    try {
+      await parts.send(m.email, `${parts.product}: ${subject}`, `${text}\n\n${parts.url}${page}`);
+      sent++;
+    } catch (error) {
+      parts.failed?.(error as Error);
+      // An address that the mail server refuses for good is not tried again.
+      if (!((error as { responseCode?: number }).responseCode! >= 500))
+        await db.as({}, (tx) => tx.rows('select brainstem.mail_later($1)', [m.id]));
+    }
+  }
+  return sent;
+}
 
 const shown = `m.id, m.number, m.content, m.status, m.warnings, m.changed_at, m.valid_from, a.name as attribute,
   -- The name it was joined into, unless this person may not see that one.

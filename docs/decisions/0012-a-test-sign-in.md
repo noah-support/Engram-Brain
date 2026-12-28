@@ -10,13 +10,13 @@ Engram was built without passwords of its own: people use the company login. For
 
 The setup offers a test sign-in: an email address, a password, and a code of six digits that is sent to that address. It stays on until a company login is connected.
 
-- Only addresses and domains on a list can come in, plus people whom an admin added. Domains that everybody can use, such as gmail.com, are refused.
+- Only addresses and domains on a list can come in, plus people whom an admin added. An address on the list also covers its plus addresses, such as `you+tom@example.com`. Domains that everybody can use, such as gmail.com, are refused.
 - A new account and a forgotten password both need the code. So nobody can take the address of a colleague, which matters because Engram matches people in Slack by that address.
 - Passwords are stored with scrypt. The web server cannot read them, and only a hash of each code is stored.
 - A code works once, for ten minutes, in the browser that asked for it, with five tries. Ten wrong passwords close an account for 15 minutes. An address gets at most ten codes an hour.
 - Unknown addresses get the same answer as wrong passwords.
 - Without a mail server, whoever runs the server makes a code there with `./engram sign-in-code`.
-- `./engram test-people` makes three invented people, two of them admins. It only works while there is nobody yet, so it can never add an admin to a real installation.
+- `./engram test-people` makes three invented people: a super admin, an admin and someone without rights. It only works while there is nobody yet, so it can never add an admin to a real installation.
 - Every page says that this is a test installation.
 - Connecting the company login deletes all passwords and signs those people out. Their accounts and rights stay.
 

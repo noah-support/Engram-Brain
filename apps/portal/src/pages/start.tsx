@@ -94,6 +94,11 @@ function PasswordSignIn({ mail, back, setup }: { mail: boolean; back?: string; s
                 { email: f.email },
               )}
         </p>
+        <p className="text-muted">
+          {t(
+            'Is there no code for you? Then an admin has to add you first, under People and access, People.',
+          )}
+        </p>
         <Input
           label={t('Code of six digits')}
           autoComplete="one-time-code"
@@ -398,6 +403,8 @@ export function Setup() {
   );
 }
 
+/** Whether the first steps were shown since this page was loaded. */
+export const greeted = { yet: false };
 /** The steps after the first sign-in. Everything can also be done later. */
 export function Welcome() {
   const me = useMe();
@@ -411,19 +418,31 @@ export function Welcome() {
     setInvite({ name: '', email: '' });
   });
   const made = useSend(() => setRegion(''));
+  const end = useSend(() => go({ to: '/explore' }));
+  useEffect(() => {
+    greeted.yet = true;
+  }, []);
+  const close = (
+    <Button
+      busy={end.isPending}
+      onClick={() => end.mutate({ method: 'PATCH', path: '/me/preferences', body: { welcomed: true } })}
+    >
+      {t('Close these steps')}
+    </Button>
+  );
   return (
     <Page
       title={t('Hello {name}, three steps to start', { name: me.name })}
-      intro={t('You are the first admin. Admins manage Engram, but they cannot read its content.')}
-      actions={<Button onClick={() => go({ to: '/explore' })}>{t('Do this later')}</Button>}
+      intro={t(
+        'You are the super admin: you can do everything alone. For other admins, risky actions need a second person.',
+      )}
+      actions={close}
     >
       <div className="grid max-w-2xl gap-10">
         <section>
-          <h2 className="mb-1">1. {t('Name a second admin')}</h2>
+          <h2 className="mb-1">1. {t('Name another admin')}</h2>
           <p className="mb-4 text-muted">
-            {t(
-              'Risky actions always need two people, so an app can only be connected when there are two admins.',
-            )}
+            {t('Not required, but someone else can then help when you are away.')}
           </p>
           <Load path="/admins">
             {(list) => (
@@ -445,7 +464,7 @@ export function Welcome() {
                     body: {
                       person: person!.id,
                       kinds: ['system_admin', 'access_admin', 'connection_admin'],
-                      why: 'Second admin',
+                      why: 'Named during the first steps',
                     },
                   },
                   { onSuccess: () => setPerson(null) },
@@ -516,10 +535,8 @@ export function Welcome() {
         </section>
         <section>
           <h2 className="mb-1">3. {t('Name an owner for each region')}</h2>
-          <p className="mb-4 text-muted">
-            {t('The owner decides who may read. You cannot give yourself access.')}
-          </p>
-          <Button look="main" onClick={() => go({ to: '/people' })}>
+          <p className="mb-4 text-muted">{t('The owner decides who may read. This can also be you.')}</p>
+          <Button look="main" onClick={() => go({ to: '/people', search: { tab: undefined } })}>
             {t('Go to People and access')}
           </Button>
         </section>

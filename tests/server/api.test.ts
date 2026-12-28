@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { Database } from '../../packages/brainstem/src/index.ts';
+import { mailNews } from '../../packages/recall/src/index.ts';
+import { userUrl } from '../support/db.ts';
 import { testServer } from '../support/server.ts';
 
 let s: Awaited<ReturnType<typeof testServer>>;
@@ -40,10 +43,7 @@ test('from an empty company to a slot that someone edits', async () => {
     ).body.result,
   ).toBe('done');
   const region = (await ann.api('POST', '/regions', { name: 'Sales' })).body.id;
-  expect((await ann.api('POST', `/regions/${region}/owner`, { owner: ids.cas })).body.result).toBe('waiting');
-  const asked = (await cas.get('/approvals')).find((a: any) => a.can_decide);
-  expect(asked).toMatchObject({ action: 'accept_ownership', region: 'Sales' });
-  expect((await cas.api('POST', `/approvals/${asked.id}`, { approve: true })).status).toBe(200);
+  expect((await ann.api('POST', `/regions/${region}/owner`, { owner: ids.cas })).body.result).toBe('done');
   const schema = (await cas.api('POST', '/schemas', { region, name: 'Pricing' })).body.id;
   const slot = (await cas.api('POST', `/schemas/${schema}/slots`, { type: 'knowledge', name: 'Knowledge' }))
     .body.id;
@@ -78,18 +78,24 @@ test('from an empty company to a slot that someone edits', async () => {
   const lines = await ann.get('/admin/audit');
   expect(lines.find((l: any) => l.action === 'read' && l.target_id === schema)).toMatchObject({ by: null });
   expect(lines.find((l: any) => l.action === 'create_schema')).toMatchObject({ by: 'cas' });
-  const look = () => ann.api('GET', `/admin/audit?person=${ids.cas}`);
+  await s.data.admin(ids.eve!, 'security_officer');
+  await eve.signIn('eve', { strong: true });
+  const look = () => eve.api('GET', `/admin/audit?person=${ids.cas}`);
   expect((await look()).status).toBe(403);
-  expect((await ann.api('POST', '/admin/audit/people', { person: ids.cas, why: 'short' })).status).toBe(400);
+  expect((await eve.api('POST', '/admin/audit/people', { person: ids.cas, why: 'short' })).status).toBe(400);
   const ask = (
-    await ann.api('POST', '/admin/audit/people', {
+    await eve.api('POST', '/admin/audit/people', {
       person: ids.cas,
       why: 'Account may be stolen, see incident 12',
     })
   ).body.id;
-  expect((await ann.api('POST', `/approvals/${ask}`, { approve: true })).status).toBe(403);
+  expect((await eve.api('POST', `/approvals/${ask}`, { approve: true })).status).toBe(403);
   expect((await bob.api('POST', `/approvals/${ask}`, { approve: true })).status).toBe(200);
   expect((await look()).body.some((l: any) => l.action === 'read' && l.by === 'cas')).toBe(true);
+  await s.data.owner.query(
+    'delete from barrier.principal_role where principal_id = $1 and role_id in (select id from barrier.role where kind = $2)',
+    [ids.eve, 'security_officer'],
+  );
   expect(await ann.get('/admin/audit/check')).toEqual([]);
   expect(await cas.get(`/dashboard?region=${region}`)).toMatchObject({
     schemas: 1,
@@ -149,34 +155,34 @@ test('a mistake in the keys of an app shows at once', async () => {
   expect(
     JSON.parse(app.manifest).oauth_config.scopes.bot.some((x: string) => /write|im:|mpim:/.test(x)),
   ).toBe(false);
-  expect((await eve.api('GET', '/admin/apps/slack')).status).toBe(403);
+  expect((await cas.api('GET', '/admin/apps/slack')).status).toBe(403);
 });
 
 test('an AI provider and a model both need a second admin, and the key never comes back', async () => {
   const key = 'invented-key-for-tests';
   const own = { key, url: 'http://10.0.0.5:8000/v1' };
   const approve = async (setting: string) => {
-    const ask = (await bob.get('/approvals')).find((a: any) => a.payload?.key === setting);
+    const ask = (await ann.get('/approvals')).find((a: any) => a.payload?.key === setting);
     expect(JSON.stringify(ask)).not.toMatch(/invented-key|secretRef/);
-    expect((await ann.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(403);
-    expect((await bob.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(200);
+    expect((await bob.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(403);
+    expect((await ann.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(200);
     return ask.payload.value;
   };
   const work = (model: string, more = {}) =>
-    ann.api('POST', '/admin/ai/work/read', {
+    bob.api('POST', '/admin/ai/work/read', {
       provider: 'own',
       model,
       price: { input: 0, output: 0 },
       ...more,
     });
   expect((await cas.api('POST', '/admin/ai/providers/own', own)).status).toBe(403);
-  expect((await ann.api('POST', '/admin/ai/providers/openai', {})).status).toBe(400);
-  expect((await ann.api('POST', '/admin/ai/providers/openai', own)).status).toBe(400);
-  expect((await ann.api('POST', '/admin/ai/providers/other', own)).status).toBe(400);
+  expect((await bob.api('POST', '/admin/ai/providers/openai', {})).status).toBe(400);
+  expect((await bob.api('POST', '/admin/ai/providers/openai', own)).status).toBe(400);
+  expect((await bob.api('POST', '/admin/ai/providers/other', own)).status).toBe(400);
   for (const name of ['ai.provider.own', 'ai.work.read'])
-    expect((await ann.api('PUT', `/admin/settings/${name}`, { value: { secretRef: 'x' } })).status).toBe(400);
+    expect((await bob.api('PUT', `/admin/settings/${name}`, { value: { secretRef: 'x' } })).status).toBe(400);
 
-  expect((await ann.api('POST', '/admin/ai/providers/own', own)).body.result).toBe('waiting');
+  expect((await bob.api('POST', '/admin/ai/providers/own', own)).body.result).toBe('waiting');
   // Nothing is sent to an address that only one admin wants.
   expect((await work('good')).body.error).toMatch(/Connect this provider/);
   expect(asked).toEqual([]);
@@ -205,9 +211,9 @@ test('facts: something hidden looks the same as something that does not exist', 
 });
 
 test('types: only the owner approves a new one', async () => {
-  const t = (await ann.api('POST', '/types', { name: 'Vessel', definition: 'A ship', owner: ids.cas })).body
+  const t = (await bob.api('POST', '/types', { name: 'Vessel', definition: 'A ship', owner: ids.cas })).body
     .id;
-  expect((await ann.api('POST', `/types/${t}/approve`, {})).status).toBe(403);
+  expect((await bob.api('POST', `/types/${t}/approve`, {})).status).toBe(403);
   expect((await cas.api('POST', `/types/${t}/approve`, {})).status).toBe(200);
   expect((await eve.get('/types')).find((x: any) => x.name === 'Vessel')).toMatchObject({
     status: 'active',
@@ -219,4 +225,47 @@ test('the status page works for everyone and gives nothing away', async () => {
   const r = await s.app.request('http://localhost:8080/api/status');
   const body = (await r.json()) as any;
   expect(body.parts.map((p: any) => p.name)).toEqual(['Portal', 'Database', 'Background work', 'Backup']);
+});
+
+test('news: who has to decide hears it, also by mail, and marking it as read works', async () => {
+  const region = (await ann.api('POST', '/regions', { name: 'Support' })).body.id;
+  expect((await bob.api('POST', `/regions/${region}/owner`, { owner: ids.bob })).body.result).toBe('waiting');
+  expect(await bob.get('/region-requests')).toMatchObject([
+    { region_id: region, action: 'assign_owner', person: 'bob', asked_by: 'bob', waits_for: ['ann'] },
+  ]);
+  const worker = new Database(userUrl('engram_orchestrator', s.data.name), { max: 2 });
+  const mails: [string, string, string][] = [];
+  const tell = async (send = async (...m: [string, string, string]) => void mails.push(m)) => {
+    await worker.as({}, (tx) => tx.rows('select brainstem.notify_people()'));
+    await mailNews(worker, { url: 'https://engram.example.com', product: 'Engram', send });
+  };
+  try {
+    // Earlier tests made news as well.
+    await s.data.owner.query('update brainstem.notification set emailed_at = now()');
+    await tell(async () => {
+      throw new Error('no connection');
+    });
+    await tell();
+    const ask = mails.find(([to, subject]) => to === 'ann@example.com' && /decision/.test(subject))!;
+    expect(ask[2]).toContain('https://engram.example.com/people?tab=requests');
+    expect(ask.join()).not.toMatch(/Support|bob/);
+    const before = mails.length;
+    await tell();
+    expect(mails).toHaveLength(before);
+
+    expect((await ann.get('/me')).to_decide).toBeGreaterThan(0);
+    const id = (await ann.get('/approvals')).find((a: any) => a.can_decide && a.region_id === region).id;
+    expect((await ann.api('POST', `/approvals/${id}`, { approve: true })).status).toBe(200);
+    expect((await ann.get('/notifications')).find((n: any) => n.subject_id === id).read_at).toBeTruthy();
+    await tell();
+    expect((await bob.get('/notifications')).map((n: any) => n.kind)).toEqual(
+      expect.arrayContaining(['approved', 'now_owner']),
+    );
+    expect((await bob.get('/me')).unread).toBeGreaterThan(0);
+    expect((await bob.api('POST', '/notifications/read', {})).status).toBe(200);
+    expect((await bob.get('/me')).unread).toBe(0);
+    expect((await bob.get('/notifications')).every((n: any) => n.read_at)).toBe(true);
+  } finally {
+    await worker.close();
+  }
 });

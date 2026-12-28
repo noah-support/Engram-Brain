@@ -6,8 +6,21 @@ import { Avatar, Button, Chip, Drawer, Load, Page, Row, Rows, Section, Select, u
 import { Ask } from './explore.tsx';
 import { adminNames, permissions } from './people.tsx';
 
+const links: Record<string, string> = {
+  to_decide: '/people?tab=requests',
+  approved: '/people?tab=requests',
+  refused: '/people?tab=requests',
+  got_access: '/explore',
+  now_owner: '/people',
+  now_admin: '/people',
+};
 const news: Record<string, string> = {
   to_decide: 'Something waits for your decision',
+  approved: 'Your request is approved',
+  refused: 'Your request is refused',
+  got_access: 'You have new access',
+  now_owner: 'You now own a region, and decide who may read it',
+  now_admin: 'You are now an admin',
   suggestion: 'Someone suggested a change to a text of yours',
   paused: 'Engram stopped reading, because an admin paused it',
   secret_found:
@@ -18,6 +31,7 @@ export function Account() {
   const me = useMe();
   const [ask, setAsk] = useState(false);
   const act = useSend();
+  const read = useSend();
   const out = useSend(() => location.assign('/sign-in'));
   const [look, choose] = useState<string>(me.preferences.look ?? 'system');
   return (
@@ -42,7 +56,11 @@ export function Account() {
         <Section
           title={t('News for you')}
           action={
-            <Button onClick={() => act.mutate({ path: '/notifications/read' })}>{t('Mark as read')}</Button>
+            me.unread > 0 && (
+              <Button busy={read.isPending} onClick={() => read.mutate({ path: '/notifications/read' })}>
+                {t('Mark as read')}
+              </Button>
+            )
           }
         >
           <Load path="/notifications">
@@ -53,12 +71,18 @@ export function Account() {
                     <Row
                       key={n.id}
                       title={
-                        <span className={`whitespace-normal ${n.read_at ? 'font-normal' : ''}`}>
+                        <span className={`whitespace-normal ${n.read_at ? 'font-normal text-muted' : ''}`}>
                           {t(news[n.kind] ?? n.kind)}
                         </span>
                       }
                       sub={ago(n.created_at)}
                     >
+                      {!n.read_at && <Chip tone="good">{t('New')}</Chip>}
+                      {links[n.kind] && (
+                        <a href={links[n.kind]} className="text-primary underline">
+                          {t('Open')}
+                        </a>
+                      )}
                       {/^https:\/\//.test(n.link ?? '') && (
                         <a href={n.link} target="_blank" rel="noreferrer" className="text-primary underline">
                           {t('Open in the app')}
@@ -91,10 +115,10 @@ export function Account() {
         </Section>
         <Section
           title={t('Your access')}
-          action={<Button onClick={() => setAsk(true)}>{t('Ask for access')}</Button>}
+          action={!me.super && <Button onClick={() => setAsk(true)}>{t('Ask for access')}</Button>}
         >
           <Rows>
-            {me.admin.map((k: string) => (
+            {(me.super ? ['super_admin'] : me.admin).map((k: string) => (
               <Row key={k} title={t(adminNames[k]![0])} sub={t(adminNames[k]![1])} />
             ))}
             {me.owns.map((r: Data) => (
@@ -153,7 +177,7 @@ export function Account() {
         <Section title={t('Privacy')}>
           <p className="max-w-[62ch] text-muted">
             {t(
-              'Engram records which knowledge you open and when, for security only. It is never used to judge you, and looking up one person needs a reason and a second person.',
+              'Engram records which knowledge you open and when, for security only. It is never used to judge you, and looking up one person needs a reason that stays in the log. Only the super admin can do that without a second person.',
             )}
           </p>
         </Section>

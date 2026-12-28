@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { ago, type Data, t } from '../api.ts';
+import { ago, type Data, get, t } from '../api.ts';
 import { useMe } from '../main.tsx';
 import {
   Avatar,
@@ -27,6 +29,7 @@ import {
 import { tree } from './explore.tsx';
 
 export const adminNames: Record<string, [string, string]> = {
+  super_admin: ['Super admin', 'Can do everything alone, without a second person'],
   system_admin: ['System admin', 'Updates, backups and settings'],
   access_admin: ['Access admin', 'People, regions and requests'],
   connection_admin: ['Connection admin', 'Connects apps'],
@@ -42,12 +45,16 @@ export const permissions: [string, string][] = [
 
 export function People() {
   const me = useMe();
-  const [tab, setTab] = useState('regions');
+  const go = useNavigate();
+  const { tab = 'regions' } = useSearch({ strict: false }) as { tab?: string };
+  const setTab = (to: string) => go({ to: '/people', search: { tab: to } });
   return (
     <Page
       title={t('People and access')}
       intro={t(
-        'The owner of a region decides who may read it. Admins manage regions, but never give themselves access.',
+        me.super
+          ? 'The owner of a region decides who may read it. You are a super admin, so you can also do everything here yourself.'
+          : 'The owner of a region decides who may read it. Admins manage regions, but never give themselves access.',
       )}
     >
       <Load path="/approvals">
@@ -86,6 +93,7 @@ function Regions() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const admin = me.admin.includes('access_admin');
+  const waits: Data[] = useQuery(get('/region-requests')).data ?? [];
   return (
     <Load path="/explore">
       {(d) => {
@@ -132,13 +140,19 @@ function Regions() {
                         {t('Sensitive')}
                       </Chip>
                     )}
-                    {!r.has_owner && <Chip tone="warn">{t('Needs an owner')}</Chip>}
+                    {waits.some((w) => w.region_id === r.id) ? (
+                      <Chip tone="warn">{t('Waits for approval')}</Chip>
+                    ) : (
+                      !r.has_owner && <Chip tone="warn">{t('Needs an owner')}</Chip>
+                    )}
                   </Row>
                 ))}
               </Rows>
             )}
             <Drawer title={now?.name ?? ''} open={!!now} onClose={() => setOpen(null)}>
-              {now && <Region r={now} />}
+              {now && (
+                <Region key={now.id} r={now} waits={waits.filter((w: Data) => w.region_id === now.id)} />
+              )}
             </Drawer>
             <Drawer title={t('New region')} open={adding} onClose={() => setAdding(false)}>
               <NewRegion parents={parents} admin={admin} done={() => setAdding(false)} />
@@ -180,9 +194,25 @@ function NewRegion({ parents, admin, done }: { parents: Data[]; admin: boolean; 
   );
 }
 
-function Region({ r }: { r: Data }) {
+const names = (list: string[]) =>
+  list.length
+    ? new Intl.ListFormat(document.documentElement.lang, { type: 'disjunction' }).format(list)
+    : t('A super admin');
+const waiting: Record<string, string> = {
+  grant_access: 'Access for {person}',
+  assign_owner: '{person} as owner',
+  bind_region: 'A link to an app',
+};
+const sentTo = (x: Data) =>
+  x.result === 'waiting'
+    ? t('Not done yet: someone else has to approve it. You find it under Requests.')
+    : t('Done');
+
+function Region({ r, waits }: { r: Data; waits: Data[] }) {
   const say = useSay();
-  const tell = (x: Data) => say(x.result === 'waiting' ? t('Sent. Someone else has to agree.') : t('Done'));
+  const tell = (x: Data) => say(sentTo(x));
+  const present = r.has_owner && r.owner ? { id: r.owner_id, name: r.owner } : null;
+  const presentDeputy = r.has_owner && r.deputy ? { id: r.deputy_id, name: r.deputy } : null;
   const act = useSend();
   const give = useSend((x) => {
     tell(x);
@@ -190,24 +220,79 @@ function Region({ r }: { r: Data }) {
   });
   const own = useSend((x) => {
     tell(x);
-    setOwner(null);
-    setDeputy(null);
+    if (x.result !== 'waiting') return;
+    setOwner(present);
+    setDeputy(presentDeputy);
   });
   const [who, setWho] = useState('person');
   const [person, setPerson] = useState<Data>(null);
   const [group, setGroup] = useState('');
   const [permission, setPermission] = useState('read');
   const [until, setUntil] = useState('');
-  const [owner, setOwner] = useState<Data>(null);
-  const [deputy, setDeputy] = useState<Data>(null);
+  const [owner, setOwner] = useState<Data>(present);
+  const [deputy, setDeputy] = useState<Data>(presentDeputy);
   return (
     <div className="grid gap-9">
+      <section>
+        <h3 className="mb-2">{t('Owner')}</h3>
+        <p className="mb-4 text-muted">
+          {t('The owner decides who may read this region. The stand-in decides when the owner is away.')}
+        </p>
+        <Form
+          send={own}
+          ready={!!owner && (owner.id !== r.owner_id || (deputy?.id ?? null) !== (r.deputy_id ?? null))}
+          submit={() =>
+            own.mutate({
+              path: `/regions/${r.id}/owner`,
+              body: { owner: owner.id, deputy: deputy?.id ?? null },
+            })
+          }
+        >
+          <PersonPicker
+            label={t('Owner')}
+            value={owner}
+            onChange={(p) => {
+              setOwner(p);
+              if (p && p.id === deputy?.id) setDeputy(null);
+            }}
+          />
+          <PersonPicker
+            label={t('Stand-in (optional)')}
+            hint={t('Someone other than the owner.')}
+            except={owner?.id}
+            value={deputy}
+            onChange={setDeputy}
+          />
+        </Form>
+      </section>
+      {waits.length > 0 && (
+        <section>
+          <h3 className="mb-2">{t('Waits for approval')}</h3>
+          <Rows>
+            {waits.map((w) => (
+              <Row
+                key={w.id}
+                title={
+                  <span className="whitespace-normal">
+                    {t(waiting[w.action] ?? 'A change', { person: w.person ?? t('a group') })}
+                  </span>
+                }
+                sub={t('{who} asked this {when}. {names} can approve it.', {
+                  who: w.asked_by,
+                  when: ago(w.created_at).toLowerCase(),
+                  names: names(w.waits_for),
+                })}
+              >
+                <Chip tone="warn">{t('Waits')}</Chip>
+              </Row>
+            ))}
+          </Rows>
+        </section>
+      )}
       <section>
         <h3 className="mb-2">{t('Who has access')}</h3>
         {act.error && <Problem error={act.error} />}
         <Rows>
-          {r.has_owner && <Row title={r.owner} sub={t('Owner')} />}
-          {r.deputy && <Row title={r.deputy} sub={t('Stand-in')} />}
           <Load path={`/regions/${r.id}/access`}>
             {(list) =>
               list.map((g: Data) => (
@@ -288,32 +373,6 @@ function Region({ r }: { r: Data }) {
           <Input label={t('Until (optional)')} type="date" value={until} onChange={setUntil} />
         </Form>
       </section>
-      <section>
-        <h3 className="mb-4">{r.has_owner ? t('Change the owner') : t('Name an owner')}</h3>
-        <Form
-          send={own}
-          ready={!!owner}
-          submit={() =>
-            own.mutate({
-              path: `/regions/${r.id}/owner`,
-              body: { owner: owner.id, deputy: deputy?.id ?? null },
-            })
-          }
-        >
-          <PersonPicker
-            label={t('Owner')}
-            hint={t('This person has to accept first.')}
-            value={owner}
-            onChange={setOwner}
-          />
-          <PersonPicker
-            label={t('Stand-in (optional)')}
-            hint={t('Decides when the owner is away.')}
-            value={deputy}
-            onChange={setDeputy}
-          />
-        </Form>
-      </section>
     </div>
   );
 }
@@ -322,15 +381,33 @@ const asks: Record<string, string> = {
   access_request: 'asks for access',
   grant_access: 'wants to give access to {region} to {person}',
   assign_owner: 'wants {person} to own {region}',
-  accept_ownership: 'asks {person} to own {region}',
   make_admin: 'wants to make {person} an admin',
   change_setting: 'wants to change the setting {key}',
   connect_app: 'wants to connect an app',
   bind_region: 'wants to link {selector} to {region}',
   open_audit: 'wants to see what {person} read, for one day',
 };
+/** Each button has its own state, so that only the one you press shows that it works. */
+function Decide({ id, approve = false }: { id: string; approve?: boolean }) {
+  const say = useSay();
+  const send = useSend(() => say(approve ? t('Approved') : t('Refused')));
+  return (
+    <>
+      {send.error && <span className="text-sm text-bad">{t(send.error.message)}</span>}
+      <Button
+        look={approve ? 'main' : 'plain'}
+        busy={send.isPending}
+        onClick={() => send.mutate({ path: `/approvals/${id}`, body: { approve } })}
+      >
+        {approve ? t('Approve') : t('Refuse')}
+      </Button>
+    </>
+  );
+}
+
 function Requests({ list }: { list: Data[] }) {
   const say = useSay();
+  const me = useMe();
   const act = useSend(() => say(t('Done')));
   const [passing, setPassing] = useState<Data>(null);
   const [region, setRegion] = useState('');
@@ -358,20 +435,12 @@ function Requests({ list }: { list: Data[] }) {
               >
                 {a.action === 'access_request' ? (
                   <Button look="main" onClick={() => setPassing(a)}>
-                    {t('Pass on to an owner')}
+                    {me.super ? t('Give access') : t('Pass on to an owner')}
                   </Button>
                 ) : (
-                  <Button
-                    look="main"
-                    busy={act.isPending}
-                    onClick={() => act.mutate({ path: `/approvals/${a.id}`, body: { approve: true } })}
-                  >
-                    {t('Approve')}
-                  </Button>
+                  <Decide id={a.id} approve />
                 )}
-                <Button onClick={() => act.mutate({ path: `/approvals/${a.id}`, body: { approve: false } })}>
-                  {t('Refuse')}
-                </Button>
+                <Decide id={a.id} />
               </Row>
             ))}
           </Rows>
@@ -386,7 +455,15 @@ function Requests({ list }: { list: Data[] }) {
               <Row
                 key={a.id}
                 title={<span className="whitespace-normal">{line(a)}</span>}
-                sub={[a.reason, ago(a.created_at)].filter(Boolean).join(' · ')}
+                sub={[
+                  a.status === 'open'
+                    ? t('{names} can approve this', { names: names(a.waits_for ?? []) })
+                    : a.decided_by && t('Decided by {name}', { name: a.decided_by }),
+                  a.reason,
+                  ago(a.created_at),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               >
                 <Chip tone={a.status === 'approved' ? 'good' : a.status === 'open' ? 'warn' : 'muted'}>
                   {t(
@@ -400,7 +477,11 @@ function Requests({ list }: { list: Data[] }) {
           </Rows>
         </Section>
       )}
-      <Drawer title={t('Pass on to an owner')} open={!!passing} onClose={() => setPassing(null)}>
+      <Drawer
+        title={me.super ? t('Give access') : t('Pass on to an owner')}
+        open={!!passing}
+        onClose={() => setPassing(null)}
+      >
         <Load path="/explore">
           {(d) => (
             <Form
@@ -416,7 +497,7 @@ function Requests({ list }: { list: Data[] }) {
               <blockquote className="border-l-2 pl-4 text-muted">{passing?.reason}</blockquote>
               <Select
                 label={t('Which region fits?')}
-                hint={t('The owner of this region decides.')}
+                hint={me.super ? t('This person can then read it.') : t('The owner of this region decides.')}
                 value={region}
                 onChange={setRegion}
                 options={[['', t('Choose')], ...tree(d.regions).map((r): [string, string] => [r.id, r.name])]}
@@ -430,10 +511,16 @@ function Requests({ list }: { list: Data[] }) {
 }
 
 function Everyone({ canInvite }: { canInvite: boolean }) {
+  const me = useMe();
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ name: '', email: '' });
-  const send = useSend(() => setAdding(false));
+  const say = useSay();
+  const send = useSend(() => {
+    say(t('Added'));
+    setF({ name: '', email: '' });
+    setAdding(false);
+  });
   return (
     <>
       <div className="mb-4 flex gap-3">
@@ -472,7 +559,9 @@ function Everyone({ canInvite }: { canInvite: boolean }) {
         >
           <p className="text-muted">
             {t(
-              'People appear by themselves when they sign in, or through the company directory. Add someone only when you need them earlier.',
+              me.test_sign_in
+                ? 'After this, the person opens Engram, chooses “New here, or forgot your password?” and makes a password.'
+                : 'People appear by themselves when they sign in, or through the company directory. Add someone only when you need them earlier.',
             )}
           </p>
           <Input label={t('Name')} value={f.name} onChange={(name) => setF({ ...f, name })} />
@@ -497,7 +586,9 @@ function Admins() {
   const [kinds, setKinds] = useState<string[]>([]);
   const act = useSend();
   const add = useSend((r) => {
-    say(r.result === 'waiting' ? t('Sent. A second admin has to agree.') : t('Done'));
+    say(sentTo(r));
+    setPerson(null);
+    setKinds([]);
     setAdding(false);
   });
   return (
@@ -523,7 +614,7 @@ function Admins() {
                       className="inline-flex items-center gap-1 rounded-md bg-hover px-2 py-1 text-sm"
                     >
                       {t(adminNames[k]![0])}
-                      {may && (
+                      {may && (me.super || k !== 'super_admin') && (
                         <button
                           type="button"
                           aria-label={t('End {role} for {name}', { role: adminNames[k]![0], name: a.name })}
@@ -552,15 +643,17 @@ function Admins() {
           <PersonPicker label={t('Person')} value={person} onChange={setPerson} />
           <fieldset className="grid gap-3">
             <legend className="mb-2 font-medium">{t('Roles')}</legend>
-            {Object.entries(adminNames).map(([k, [n, h]]) => (
-              <Check
-                key={k}
-                label={t(n)}
-                hint={t(h)}
-                value={kinds.includes(k)}
-                onChange={(on) => setKinds(on ? [...kinds, k] : kinds.filter((x) => x !== k))}
-              />
-            ))}
+            {Object.entries(adminNames)
+              .filter(([k]) => me.super || k !== 'super_admin')
+              .map(([k, [n, h]]) => (
+                <Check
+                  key={k}
+                  label={t(n)}
+                  hint={t(h)}
+                  value={kinds.includes(k)}
+                  onChange={(on) => setKinds(on ? [...kinds, k] : kinds.filter((x) => x !== k))}
+                />
+              ))}
           </fieldset>
         </Form>
       </Drawer>
@@ -576,7 +669,8 @@ function Log() {
   const [shown, setShown] = useState<Data>(null);
   const [why, setWhy] = useState('');
   const ask = useSend(() => {
-    say(t('Sent. An access admin has to agree.'));
+    if (me.super) setShown(person);
+    else say(t('Sent. An access admin has to agree.'));
     setAsking(false);
   });
   return (
@@ -610,7 +704,7 @@ function Log() {
       <Drawer title={t('Look up one person')} open={asking} onClose={() => setAsking(false)}>
         <Form
           send={ask}
-          label={t('Ask')}
+          label={me.super ? t('Show') : t('Ask')}
           ready={!!person && why.trim().length > 9}
           submit={() => ask.mutate({ path: '/admin/audit/people', body: { person: person.id, why } })}
         >
@@ -618,12 +712,16 @@ function Log() {
           <Input
             long
             label={t('Reason')}
-            hint={t('Only for security. The reason is kept, and an access admin has to agree.')}
+            hint={
+              me.super
+                ? t('Only for security. The reason stays in the log.')
+                : t('Only for security. The reason is kept, and an access admin has to agree.')
+            }
             value={why}
             onChange={setWhy}
           />
         </Form>
-        {person && (
+        {person && !me.super && (
           <div className="mt-6">
             <Button
               onClick={() => {

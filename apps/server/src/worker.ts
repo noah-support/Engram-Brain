@@ -1,6 +1,7 @@
-import { syncDirectory } from '@engram/barrier';
-import { Database, loadConfig, version } from '@engram/brainstem';
+import { MailSettings, mailer, syncDirectory } from '@engram/barrier';
+import { Database, loadConfig, product, version } from '@engram/brainstem';
 import { modelFrom, Reader, Worker } from '@engram/orchestrator';
+import { mailNews } from '@engram/recall';
 import { closeUnchecked, syncAll } from '@engram/senses';
 import { connectors, directoryFrom, openParts } from './parts.ts';
 
@@ -45,6 +46,19 @@ every(20, 'heartbeat', () =>
   ),
 );
 every(5, 'notifications', () => db.as({}, (tx) => tx.rows('select brainstem.notify_people()')));
+every(20, 'mail', async () => {
+  const value = await db.as({}, (tx) => tx.value(`select value from brainstem.setting where key = 'mail'`));
+  // Without a mail server, the news is only in the portal.
+  if (!value) return;
+  const s = MailSettings.parse(value);
+  const { send } = mailer(s, s.secretRef ? await keys.get(s.secretRef) : '');
+  await mailNews(db, {
+    url: config.url,
+    product: product.name,
+    send,
+    failed: (error) => log.warn({ job: 'mail', code: (error as { code?: string }).code }),
+  });
+});
 every(3600, 'daily', () => db.as({}, (tx) => tx.rows('select barrier.daily()')));
 every(3600, 'audit check', async () => {
   const problems = await db.as({}, (tx) => tx.rows('select * from barrier.audit_check()'));
