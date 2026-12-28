@@ -1,0 +1,620 @@
+import { timingSafeEqual } from 'node:crypto';
+import * as cortex from '@engram/association-cortex';
+import { access, type Directory, hash, type Login, LoginError, scim } from '@engram/barrier';
+import {
+  type Database,
+  type KeyStore,
+  type Log,
+  product,
+  type Tx,
+  version,
+  type Who,
+} from '@engram/brainstem';
+import * as hippocampus from '@engram/hippocampus';
+import * as recall from '@engram/recall';
+import { connections } from '@engram/senses';
+import { type Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { routePath } from 'hono/route';
+import { secureHeaders } from 'hono/secure-headers';
+import { z } from 'zod';
+import { rateLimit } from './rate-limit.ts';
+
+export interface Parts {
+  db: Database;
+  /** Connects as the database user that may only sync people and groups. */
+  directoryDb: Database;
+  keys: KeyStore;
+  login: Login;
+  log: Log;
+  url: string;
+  scimToken?: string;
+  directory?: Directory;
+}
+type Env = { Variables: { who: Required<{ principalId: string; sessionId: string }>; requestId: string } };
+type C = Context<Env>;
+
+const id = z.uuid();
+const name = z.string().trim().min(1).max(80);
+const why = z.string().trim().max(500).default('');
+
+/** What a refusal in the database means for the person who asked. */
+const refusals: Record<string, 400 | 403 | 404 | 409> = {
+  EG400: 400,
+  EG403: 403,
+  EG409: 409,
+  '23505': 409,
+  '23503': 400,
+  '23514': 400,
+  '22P02': 400,
+};
+
+export function createApp(p: Parts) {
+  const app = new Hono<Env>();
+  const secure = p.url.startsWith('https:');
+  const cookieName = secure ? '__Host-engram' : 'engram';
+  const tripName = secure ? '__Host-engram-trip' : 'engram-trip';
+  const cookie = { httpOnly: true, secure, sameSite: 'Lax', path: '/' } as const;
+
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+      },
+      xFrameOptions: 'DENY',
+      referrerPolicy: 'same-origin',
+      strictTransportSecurity: secure ? 'max-age=31536000' : false,
+    }),
+  );
+  app.use(async (c, next) => {
+    c.set('requestId', crypto.randomUUID());
+    const start = performance.now();
+    await next();
+    c.header('x-request-id', c.get('requestId'));
+    if (c.res.ok && (c.req.path === '/ready' || c.req.path === '/health')) return;
+    // The route and not the address, because an address can hold what someone searched for.
+    p.log.info({
+      request: c.get('requestId'),
+      method: c.req.method,
+      route: routePath(c, -1),
+      status: c.res.status,
+      ms: Math.round(performance.now() - start),
+    });
+  });
+  app.use(bodyLimit({ maxSize: 2_000_000 }));
+  app.onError((error, c) => {
+    const code = (error as { code?: string }).code ?? '';
+    if (error instanceof z.ZodError)
+      return c.json(
+        { error: error.issues[0]?.message ?? 'This is not complete', field: error.issues[0]?.path.join('.') },
+        400,
+      );
+    if (error instanceof LoginError) return c.json({ error: error.message }, 400);
+    const status = refusals[code];
+    if (status)
+      return c.json(
+        {
+          error: code.startsWith('EG')
+            ? error.message
+            : code === '23505'
+              ? 'This already exists'
+              : 'This is not possible',
+        },
+        status,
+      );
+    p.log.error({
+      request: c.get('requestId'),
+      code,
+      name: error.name,
+      stack: code ? undefined : error.stack?.split('\n').slice(1, 6),
+    });
+    return c.json({ error: 'Something went wrong on our side', request: c.get('requestId') }, 500);
+  });
+
+  const read = async <T extends z.ZodType>(c: C, schema: T): Promise<z.infer<T>> =>
+    schema.parse(await c.req.json().catch(() => ({})));
+  const param = (c: C, key = 'id') => {
+    const value = id.safeParse(c.req.param(key));
+    if (!value.success)
+      throw Object.assign(new Error('This does not exist or is not included'), { code: 'EG400' });
+    return value.data;
+  };
+  const as = <T>(c: C, work: (tx: Tx) => Promise<T>) => p.db.as(c.get('who') as Who, work);
+  const missing = (c: C) => c.json({ error: 'This does not exist or is not included' }, 404);
+
+  ///////////////////////////////////////////////////////////////////////////// health
+
+  app.get('/health', (c) => c.json({ ok: true }));
+  app.get('/ready', async (c) => {
+    try {
+      await p.db.as({}, (tx) => tx.value('select 1'));
+      return c.json({ ok: true });
+    } catch {
+      return c.json({ ok: false }, 503);
+    }
+  });
+  app.get('/api/status', async (c) => {
+    const start = performance.now();
+    const parts: { name: string; ok: boolean; detail?: string }[] = [{ name: 'Portal', ok: true }];
+    try {
+      const beats = await p.db.as({}, (tx) =>
+        tx.rows('select name, extract(epoch from now() - at)::int as age from brainstem.heartbeat'),
+      );
+      parts.push({ name: 'Database', ok: true, detail: `${Math.round(performance.now() - start)} ms` });
+      const worker = beats.find((b) => b.name === 'worker');
+      parts.push({ name: 'Background work', ok: !!worker && worker.age < 90 });
+      const backup = beats.find((b) => b.name === 'backup');
+      parts.push({ name: 'Backup', ok: !!backup && backup.age < 26 * 3600 });
+    } catch {
+      parts.push({ name: 'Database', ok: false });
+    }
+    return c.json({ product, version, parts });
+  });
+
+  ///////////////////////////////////////////////////////////////////////////// company directory
+
+  const scimLimit = rateLimit(1200, 60_000);
+  app.all('/scim/v2/*', async (c) => {
+    const given = hash(c.req.header('authorization')?.replace(/^Bearer /i, '') ?? '');
+    if (!p.scimToken || !timingSafeEqual(given, hash(p.scimToken)))
+      return c.json({ detail: 'Not allowed' }, 401);
+    if (!scimLimit('scim')) return c.json({ detail: 'Too many requests' }, 429);
+    const url = new URL(c.req.url);
+    const body = ['POST', 'PUT', 'PATCH'].includes(c.req.method)
+      ? await c.req.json().catch(() => null)
+      : undefined;
+    const answer = await scim(
+      p.directoryDb,
+      c.req.method,
+      url.pathname.slice('/scim/v2'.length),
+      url.searchParams,
+      body,
+    );
+    return new Response(answer.body ? JSON.stringify(answer.body) : null, {
+      status: answer.status,
+      headers: { 'content-type': 'application/scim+json' },
+    });
+  });
+
+  ///////////////////////////////////////////////////////////////////////////// signing in
+
+  /** Behind the proxy of the installation, which sets this header itself. */
+  const caller = (c: C) => c.req.header('x-real-ip') ?? 'direct';
+  const loginLimit = rateLimit(60, 60_000);
+  const setupLimit = rateLimit(10, 60_000);
+  /** A request that changes something must come from our own pages. */
+  app.use(async (c, next) => {
+    if (['GET', 'HEAD'].includes(c.req.method) || c.req.path.startsWith('/scim/')) return next();
+    if (c.req.header('origin') !== p.url)
+      return c.json({ error: 'This request comes from another site' }, 403);
+    if (!c.req.header('content-type')?.startsWith('application/json'))
+      return c.json({ error: 'Only JSON is accepted' }, 415);
+    return next();
+  });
+
+  app.get('/api/setup', async (c) => {
+    const state = await p.db.as({}, (tx) => tx.value('select brainstem.setup_state()'));
+    return c.json({
+      product,
+      login: state.login,
+      needsAdmin: state.admins === 0,
+      returnAddress: p.login.returnAddress,
+    });
+  });
+  const code = z.string().trim().min(8).max(100);
+  app.post('/api/setup/check', async (c) => {
+    if (!setupLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(c, z.object({ code }));
+    return c.json({
+      valid: await p.db.as({}, (tx) => tx.value('select barrier.setup_code_valid($1)', [hash(input.code)])),
+    });
+  });
+  app.post('/api/setup/login', async (c) => {
+    if (!setupLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(
+      c,
+      z.object({
+        code,
+        issuer: z.url().trim(),
+        clientId: z.string().trim().min(1),
+        clientSecret: z.string().trim().min(1),
+        domains: z.array(z.string().trim().toLowerCase()).min(1),
+      }),
+    );
+    await p.login.connect(input.code, input);
+    return c.json({ ok: true });
+  });
+
+  const leave = async (c: C, options: { strong?: boolean; code?: string; back?: string }) => {
+    const { to, trip } = await p.login.start(options);
+    setCookie(c, tripName, trip, { ...cookie, maxAge: 600 });
+    return to;
+  };
+  app.get('/auth/start', async (c) => {
+    if (!loginLimit(caller(c))) return c.text('Too many tries. Wait a minute.', 429);
+    return c.redirect(await leave(c, { strong: c.req.query('strong') === '1', back: c.req.query('back') }));
+  });
+  // The code goes in the body, so that it never ends up in an address or a log.
+  app.post('/auth/setup', async (c) => {
+    if (!setupLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(c, z.object({ code }));
+    return c.json({ to: await leave(c, { code: input.code, back: '/welcome' }) });
+  });
+  app.get('/auth/callback', async (c) => {
+    if (!loginLimit(caller(c))) return c.text('Too many tries. Wait a minute.', 429);
+    const trip = getCookie(c, tripName);
+    deleteCookie(c, tripName, cookie);
+    try {
+      if (!trip) throw new LoginError('Signing in took too long. Try again.');
+      const done = await p.login.finish(new URL(c.req.url).search, trip, c.req.header('user-agent') ?? '');
+      setCookie(c, cookieName, done.token, { ...cookie, maxAge: done.hours * 3600 });
+      return c.redirect(done.back);
+    } catch (error) {
+      const known = error instanceof LoginError || (error as { code?: string }).code === 'EG403';
+      if (!known)
+        p.log.warn({
+          request: c.get('requestId'),
+          problem: 'sign-in failed',
+          name: (error as Error).name,
+          code: (error as { code?: string }).code,
+        });
+      const text = known ? (error as Error).message : 'The company login did not finish. Try again.';
+      return c.redirect(`/sign-in?problem=${encodeURIComponent(text)}`);
+    }
+  });
+
+  ///////////////////////////////////////////////////////////////////////////// everything below needs a person
+
+  const personLimit = rateLimit(600, 60_000);
+  app.use('/api/*', async (c, next) => {
+    const who = await p.login.who(getCookie(c, cookieName));
+    if (!who) return c.json({ error: 'Sign in first' }, 401);
+    if (!personLimit(who.principalId)) return c.json({ error: 'Too many requests. Wait a minute.' }, 429);
+    c.set('who', who);
+    c.header('cache-control', 'no-store');
+    return next();
+  });
+  /** The admin part needs a fresh sign-in, with the second factor of the company login. */
+  const strong = async (c: C, next: () => Promise<void>) => {
+    if (!(await as(c, access.isStrong)))
+      return c.json({ error: 'Sign in again for the admin part', strong: true }, 403);
+    await next();
+  };
+
+  app.get('/api/me', async (c) =>
+    c.json(await as(c, async (tx) => ({ ...(await access.me(tx)), strong: await access.isStrong(tx) }))),
+  );
+  app.patch('/api/me/preferences', async (c) => {
+    const input = await read(
+      c,
+      z.object({
+        look: z.enum(['light', 'dark', 'system']).optional(),
+        language: z.string().max(10).optional(),
+        motion: z.boolean().optional(),
+      }),
+    );
+    await as(c, (tx) => access.savePreferences(tx, input));
+    return c.json({ ok: true });
+  });
+  app.get('/api/me/access', async (c) => c.json(await as(c, access.myAccess)));
+  app.get('/api/me/sessions', async (c) => c.json(await as(c, access.sessions)));
+  app.delete('/api/me/sessions/:id', async (c) => {
+    await as(c, (tx) => access.endSession(tx, param(c)));
+    return c.json({ ok: true });
+  });
+  app.post('/api/sign-out', async (c) => {
+    await as(c, (tx) => access.endSession(tx, c.get('who').sessionId));
+    deleteCookie(c, cookieName, cookie);
+    return c.json({ ok: true });
+  });
+  app.get('/api/notifications', async (c) => c.json(await as(c, recall.notifications)));
+  app.post('/api/notifications/read', async (c) => {
+    await as(c, recall.markRead);
+    return c.json({ ok: true });
+  });
+
+  // Explore, schemas and slots
+  app.get('/api/explore', async (c) =>
+    c.json(
+      await as(c, async (tx) => ({ regions: await cortex.regions(tx), schemas: await cortex.schemas(tx) })),
+    ),
+  );
+  app.get('/api/schemas/:id', async (c) => {
+    const found = await as(c, async (tx) => {
+      const s = await cortex.schema(tx, param(c));
+      if (s) await access.recordRead(tx, 'schema', s.id);
+      return s;
+    });
+    return found ? c.json(found) : missing(c);
+  });
+  app.post('/api/schemas', async (c) => {
+    const input = await read(
+      c,
+      z.object({
+        region: id,
+        name: z.string().trim().min(1).max(160),
+        useWhen: z.string().trim().max(500).default(''),
+        appliesTo: z.string().trim().max(200).nullish(),
+      }),
+    );
+    return c.json({ id: await as(c, (tx) => cortex.createSchema(tx, input)) }, 201);
+  });
+  app.post('/api/schemas/:id/slots', async (c) => {
+    const input = await read(c, z.object({ type: z.enum(cortex.slotTypes), name }));
+    return c.json({ id: await as(c, (tx) => cortex.createSlot(tx, param(c), input.type, input.name)) }, 201);
+  });
+  const text = z.string().max(200_000);
+  app.put('/api/slots/:id', async (c) => {
+    const input = await read(c, z.object({ baseVersion: z.int().min(1), text }));
+    return c.json({
+      version: await as(c, (tx) => cortex.saveSlot(tx, param(c), input.baseVersion, input.text)),
+    });
+  });
+  app.get('/api/slots/:id/history', async (c) =>
+    c.json(
+      await as(c, async (tx) => {
+        const rows = await cortex.slotHistory(tx, param(c));
+        if (rows.length) await access.recordRead(tx, 'slot_trace', param(c));
+        return rows;
+      }),
+    ),
+  );
+  app.post('/api/slots/:id/release', async (c) => {
+    await as(c, (tx) => cortex.releaseSlot(tx, param(c)));
+    return c.json({ ok: true });
+  });
+  app.post('/api/slots/:id/suggestions', async (c) => {
+    const input = await read(c, z.object({ text }));
+    return c.json({ id: await as(c, (tx) => cortex.suggest(tx, param(c), input.text)) }, 201);
+  });
+  app.post('/api/suggestions/:id', async (c) => {
+    const input = await read(c, z.object({ accept: z.boolean() }));
+    await as(c, (tx) => cortex.decideSuggestion(tx, param(c), input.accept));
+    return c.json({ ok: true });
+  });
+
+  // Regions and access. The owner of a region works without the admin part.
+  app.post('/api/regions', async (c) => {
+    const input = await read(
+      c,
+      z.object({ name, parent: id.nullish(), sensitive: z.boolean().default(false) }),
+    );
+    return c.json(
+      { id: await as(c, (tx) => cortex.createRegion(tx, input.name, input.parent ?? null, input.sensitive)) },
+      201,
+    );
+  });
+  app.patch('/api/regions/:id', async (c) => {
+    const input = await read(c, z.object({ name }));
+    await as(c, (tx) => cortex.renameRegion(tx, param(c), input.name));
+    return c.json({ ok: true });
+  });
+  app.post('/api/regions/:id/owner', async (c) => {
+    const input = await read(c, z.object({ owner: id, deputy: id.nullish(), why }));
+    return c.json({
+      result: await as(c, (tx) =>
+        cortex.proposeOwner(tx, param(c), input.owner, input.deputy ?? null, input.why),
+      ),
+    });
+  });
+  app.get('/api/regions/:id/access', async (c) =>
+    c.json(await as(c, (tx) => access.regionAccess(tx, param(c)))),
+  );
+  app.post('/api/regions/:id/access', async (c) => {
+    const input = await read(
+      c,
+      z.object({
+        person: id.nullish(),
+        group: id.nullish(),
+        permission: z.enum(['read', 'edit', 'approve', 'manage']),
+        until: z.iso.datetime({ offset: true }).nullish(),
+        why,
+      }),
+    );
+    return c.json({ result: await as(c, (tx) => access.giveAccess(tx, { ...input, region: param(c) })) });
+  });
+  app.delete('/api/access/:id', async (c) => {
+    await as(c, (tx) => access.endAccess(tx, param(c)));
+    return c.json({ ok: true });
+  });
+  app.post('/api/requests', async (c) => {
+    const input = await read(c, z.object({ words: z.string().trim().min(3).max(1000) }));
+    await as(c, (tx) => access.requestAccess(tx, input.words));
+    return c.json({ ok: true }, 201);
+  });
+  app.get('/api/approvals', async (c) => c.json(await as(c, access.approvals)));
+  app.post('/api/approvals/:id', async (c) => {
+    const input = await read(c, z.object({ approve: z.boolean() }));
+    await as(c, (tx) => access.decide(tx, param(c), input.approve));
+    return c.json({ ok: true });
+  });
+  app.post('/api/approvals/:id/pass-on', async (c) => {
+    const input = await read(c, z.object({ region: id }));
+    await as(c, (tx) => access.passOn(tx, param(c), input.region));
+    return c.json({ ok: true });
+  });
+  app.get('/api/people', async (c) => {
+    const q = z
+      .object({ search: z.string().max(100).default(''), after: id.optional() })
+      .parse(c.req.query());
+    return c.json(await as(c, (tx) => access.people(tx, q.search, q.after ?? null)));
+  });
+  app.get('/api/groups', async (c) => c.json(await as(c, access.groups)));
+  app.get('/api/admins', async (c) => c.json(await as(c, access.admins)));
+
+  // The ontology
+  app.get('/api/types', async (c) => c.json(await as(c, hippocampus.types)));
+  app.post('/api/types', async (c) => {
+    const input = await read(c, z.object({ name, definition: z.string().trim().min(3).max(500), owner: id }));
+    return c.json(
+      { id: await as(c, (tx) => hippocampus.proposeType(tx, input.name, input.definition, input.owner)) },
+      201,
+    );
+  });
+  app.post('/api/types/:id/approve', async (c) => {
+    await as(c, (tx) => hippocampus.approveType(tx, param(c)));
+    return c.json({ ok: true });
+  });
+  const attribute = z.object({
+    name,
+    definition: z.string().trim().min(3).max(500),
+    kind: z.enum(['record', 'practice', 'policy']),
+    keep_level: z.enum(['full', 'state', 'pointer']),
+    is_sensitive: z.boolean(),
+  });
+  app.post('/api/attributes', async (c) => {
+    const input = await read(
+      c,
+      attribute
+        .extend({
+          entity_type_id: id,
+          value_type: z.enum(['text', 'number', 'amount', 'date', 'yes_no', 'entity']),
+          target_type_id: id.nullish(),
+          inverse_name: name.nullish(),
+          single_value: z.boolean().default(true),
+          region_id: id.nullish(),
+        })
+        .refine(
+          (a) => (a.value_type === 'entity') === !!a.target_type_id,
+          'Choose the type on the other side',
+        ),
+    );
+    return c.json({ id: await as(c, (tx) => hippocampus.saveAttribute(tx, null, input)) }, 201);
+  });
+  app.patch('/api/attributes/:id', async (c) => {
+    const input = await read(c, attribute.partial());
+    await as(c, (tx) => hippocampus.saveAttribute(tx, param(c), input));
+    return c.json({ ok: true });
+  });
+  app.get('/api/dashboard', async (c) =>
+    c.json(await as(c, (tx) => recall.dashboard(tx, id.nullable().parse(c.req.query('region') || null)))),
+  );
+
+  // The admin part
+  const admin = new Hono<Env>();
+  admin.use(strong);
+  admin.post('/people', async (c) => {
+    const input = await read(c, z.object({ email: z.email().trim(), name }));
+    return c.json({ id: await as(c, (tx) => access.invite(tx, input.email, input.name)) }, 201);
+  });
+  admin.post('/admins', async (c) => {
+    const input = await read(c, z.object({ person: id, kinds: z.array(z.string()).min(1), why }));
+    return c.json({
+      result: await as(c, (tx) => access.makeAdmin(tx, input.person, input.kinds, input.why)),
+    });
+  });
+  admin.delete('/admins/:id/:kind', async (c) => {
+    await as(c, (tx) => access.endAdmin(tx, param(c), c.req.param('kind')));
+    return c.json({ ok: true });
+  });
+  admin.get('/connections', async (c) => c.json(await as(c, connections.list)));
+  admin.get('/connections/:id', async (c) =>
+    c.json(
+      await as(c, async (tx) => ({
+        spaces: await connections.spaces(tx, param(c)),
+        bindings: await connections.bindings(tx, param(c)),
+      })),
+    ),
+  );
+  admin.post('/connections', async (c) => {
+    const input = await read(
+      c,
+      z.object({
+        system: z.string().regex(/^[a-z0-9-]{2,40}$/),
+        name,
+        mode: z.enum(['push', 'pull']),
+        secret: z.string().min(1).max(20_000),
+        why,
+      }),
+    );
+    const secretRef = await p.keys.put(input.secret);
+    try {
+      return c.json({ id: await as(c, (tx) => connections.add(tx, { ...input, secretRef })) }, 201);
+    } catch (error) {
+      await p.keys.remove(secretRef);
+      throw error;
+    }
+  });
+  admin.post('/connections/:id/status', async (c) => {
+    const input = await read(c, z.object({ status: z.enum(['active', 'paused']) }));
+    await as(c, (tx) => connections.setStatus(tx, param(c), input.status));
+    return c.json({ ok: true });
+  });
+  admin.post('/connections/:id/bindings', async (c) => {
+    const input = await read(
+      c,
+      z.object({
+        part: z.enum(['connection', 'space', 'route', 'record_type', 'field']),
+        selector: z.string().trim().max(300).default(''),
+        region: id,
+        why,
+      }),
+    );
+    return c.json({ result: await as(c, (tx) => connections.bind(tx, { ...input, connection: param(c) })) });
+  });
+  admin.delete('/bindings/:id', async (c) => {
+    await as(c, (tx) => connections.unbind(tx, param(c)));
+    return c.json({ ok: true });
+  });
+  admin.get('/settings', async (c) =>
+    c.json(
+      await as(c, async (tx) => {
+        if (!(await tx.value(`select barrier.is_admin('system_admin')`))) return [];
+        const rows = await tx.rows(
+          'select key, value, needs_second, changed_at from brainstem.setting order by key',
+        );
+        // The reference to a key is of no use to anybody here.
+        return rows.map((r) =>
+          r.value?.secretRef ? { ...r, value: { ...r.value, secretRef: undefined } } : r,
+        );
+      }),
+    ),
+  );
+  admin.put('/settings/:key', async (c) => {
+    const input = await read(c, z.object({ value: z.json(), why }));
+    const key = c.req.param('key');
+    if (key === 'login' || key === 'directory') return c.json({ error: 'Change this on the server' }, 400);
+    return c.json({
+      result: await as(c, (tx) =>
+        tx.value('select brainstem.change_setting($1, $2, $3)', [
+          key,
+          JSON.stringify(input.value),
+          input.why,
+        ]),
+      ),
+    });
+  });
+  admin.post('/pause', async (c) => {
+    const input = await read(c, z.object({ stop: z.boolean(), why }));
+    await as(c, (tx) => tx.rows('select brainstem.pause($1, $2)', [input.stop, input.why]));
+    return c.json({ ok: true });
+  });
+  admin.get('/audit', async (c) =>
+    c.json(
+      await as(c, (tx) =>
+        access.audit(
+          tx,
+          id.nullable().parse(c.req.query('before') || null),
+          id.nullable().parse(c.req.query('person') || null),
+        ),
+      ),
+    ),
+  );
+  admin.post('/audit/people', async (c) => {
+    const input = await read(c, z.object({ person: id, why: z.string().trim().max(500) }));
+    return c.json({ id: await as(c, (tx) => access.askLookUp(tx, input.person, input.why)) }, 201);
+  });
+  admin.get('/audit/check', async (c) => c.json(await as(c, access.auditProblems)));
+  app.route('/api/admin', admin);
+  app.all('/api/*', (c) => c.json({ error: 'This does not exist' }, 404));
+  return app;
+}

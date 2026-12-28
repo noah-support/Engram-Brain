@@ -1,0 +1,147 @@
+# The standard installation. Start it with the "engram" command, which makes the settings first.
+name: ${ENGRAM_PROJECT:-engram}
+
+x-logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+x-server: &server
+  image: engram-server:${ENGRAM_VERSION:-local}
+  build: { context: .., dockerfile: setup/server/Dockerfile, args: { VERSION: "${ENGRAM_VERSION:-local}" } }
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  environment:
+    ENGRAM_URL: ${ENGRAM_URL}
+    ENGRAM_DB_HOST: db:5432
+    ENGRAM_LOG_LEVEL: ${ENGRAM_LOG_LEVEL:-info}
+  logging: *logging
+
+services:
+  init:
+    image: engram-postgres:${ENGRAM_VERSION:-local}
+    network_mode: none
+    entrypoint: [sh, /init.sh]
+    user: root
+    volumes:
+      - ./init.sh:/init.sh:ro
+      - ${ENGRAM_DATA}/secrets:/from:ro
+      - ${ENGRAM_BACKUP}:/backup
+      - keys:/keys
+      - socket:/socket
+      - db-secrets:/to/db
+      - web-secrets:/to/web
+      - worker-secrets:/to/worker
+      - manage-secrets:/to/manage
+
+  db:
+    image: engram-postgres:${ENGRAM_VERSION:-local}
+    build: { context: ., dockerfile: postgres/Dockerfile }
+    restart: unless-stopped
+    command: >
+      postgres -c shared_preload_libraries=pg_textsearch -c max_connections=120
+      -c shared_buffers=${ENGRAM_DB_MEMORY:-512MB} -c wal_level=replica -c archive_mode=on -c archive_timeout=60
+      -c archive_command='/usr/local/bin/pgbackrest-with-key.sh archive-push %p' -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0
+    environment:
+      POSTGRES_USER: engram_owner
+      POSTGRES_DB: engram
+      POSTGRES_PASSWORD_FILE: /run/engram/secrets/db_engram_owner
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      [
+        "db:/var/lib/postgresql",
+        "socket:/var/run/postgresql",
+        "db-secrets:/run/engram/secrets:ro",
+        "${ENGRAM_BACKUP}:/backup",
+      ]
+    networks: [data]
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      {
+        test: [CMD, pg_isready, -h, 127.0.0.1, -U, engram_owner, -d, engram],
+        interval: 3s,
+        retries: 60,
+        start_period: 10m,
+      }
+    depends_on: { init: { condition: service_completed_successfully } }
+    logging: *logging
+
+  migrate:
+    <<: *server
+    restart: "no"
+    command: [node, apps/server/src/manage.ts, migrate]
+    volumes: ["manage-secrets:/run/engram/secrets:ro", "keys:/var/lib/engram/keys"]
+    networks: [data]
+    depends_on: { db: { condition: service_healthy } }
+
+  web:
+    <<: *server
+    volumes: ["web-secrets:/run/engram/secrets:ro", "keys:/var/lib/engram/keys"]
+    networks: [data, front]
+    healthcheck:
+      {
+        test:
+          [
+            CMD,
+            node,
+            -e,
+            "fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+          ],
+        interval: 5s,
+        retries: 24,
+      }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *server
+    command: [node, apps/server/src/worker.ts]
+    stop_grace_period: 30s
+    volumes: ["worker-secrets:/run/engram/secrets:ro", "keys:/var/lib/engram/keys"]
+    networks: [data, front]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  backup:
+    image: engram-postgres:${ENGRAM_VERSION:-local}
+    restart: unless-stopped
+    user: postgres
+    entrypoint: [/usr/local/bin/backup.sh]
+    command: [loop]
+    network_mode: none
+    volumes:
+      [
+        "db:/var/lib/postgresql",
+        "socket:/var/run/postgresql",
+        "db-secrets:/run/engram/secrets:ro",
+        "${ENGRAM_BACKUP}:/backup",
+        "keys:/keys:ro",
+      ]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    logging: *logging
+
+  proxy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    environment: { ENGRAM_SITE: "${ENGRAM_SITE}" }
+    ports:
+      ["${ENGRAM_BIND}:${ENGRAM_HTTP_PORT}:${ENGRAM_INNER_PORT}", "${ENGRAM_BIND}:${ENGRAM_HTTPS_PORT}:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "proxy:/data"]
+    networks: [front]
+    depends_on: { web: { condition: service_healthy } }
+    logging: *logging
+
+networks:
+  # The database cannot reach the internet, and the internet cannot reach the database.
+  data: { internal: true }
+  front: {}
+
+volumes:
+  {
+    db: {},
+    socket: {},
+    keys: {},
+    proxy: {},
+    db-secrets: {},
+    web-secrets: {},
+    worker-secrets: {},
+    manage-secrets: {},
+  }

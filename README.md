@@ -6,17 +6,17 @@ Engram Brain turns the messages, documents and records of a company into knowled
 
 ![A page in the portal: text in which every statement has a numbered source](docs/images/portal-preview.png)
 
-*Design preview with invented data. The portal is not built yet.*
+*Design preview with invented data. The portal exists, but cannot write pages like this one yet.*
 
 ## Status
 
-**In development. You cannot install it yet.**
+**In development. You can install the base and look around, but it does not read any app yet. Do not use it with real company data.**
 
 | Part | State |
 | --- | --- |
-| Design of the portal | Clickable prototype |
-| Base: database, sign-in, permissions, portal | Next |
-| First source: Slack | Planned |
+| Installation, backup and restore | Works, for testing |
+| Base: company login, regions, permissions, schemas, audit log, portal | Works, for testing |
+| First source: Slack | Next |
 | HubSpot, and settling conflicts between sources | Planned |
 | Text that Engram writes itself | Planned |
 | Access for AI agents through MCP and a web API | Planned |
@@ -26,7 +26,15 @@ This table only says “works” when something works.
 
 ## Quick start
 
-Coming with the alpha. It will be one command on your own server. The only requirement will be Docker, and you do the rest of the setup in your browser.
+You need Docker and git. This installs Engram on your own computer, at `http://localhost:8080`:
+
+```sh
+git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain && ./engram install
+```
+
+It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. You need a company login that supports OpenID Connect, such as Google Workspace or Microsoft Entra ID.
+
+The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates.
 
 ## How it works
 

@@ -10,3 +10,4 @@ One file for each major decision, with its alternatives and its price. A decisio
 | [0004](0004-region-bindings.md) | Parts of external systems are linked to regions |
 | [0005](0005-one-command-install.md) | One install command, setup in the browser |
 | [0006](0006-data-model-additions.md) | Additions to the data model |
+| [0007](0007-tables-split-on-the-id.md) | Large tables are split on their ID |
