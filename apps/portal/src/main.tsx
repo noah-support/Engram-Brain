@@ -111,6 +111,11 @@ function Shell() {
           </Link>
         </nav>
         <main id="main" tabIndex={-1} className="overflow-y-auto outline-none">
+          {me.data.test_sign_in && (
+            <p className="border-b bg-soft px-5 py-2 text-center text-sm">
+              {t('This is a test installation. Use invented data only.')}
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

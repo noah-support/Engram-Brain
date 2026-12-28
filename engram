@@ -96,6 +96,9 @@ case "${1:-help}" in
   scim-key) need_install; cat "$data/secrets/scim_token" ;;
   directory) need_install; shift; manage directory "$@" ;;
   login) need_install; shift; manage login "$@" ;;
+  test-login) need_install; shift; manage test-login "$@" ;;
+  mail) need_install; shift; manage mail "$@" ;;
+  sign-in-code) need_install; shift; manage sign-in-code "$@" ;;
   backup) need_install; compose exec -T backup backup.sh now ;;
   check-backup) need_install; compose exec -T backup backup.sh check ;;
   restore)
@@ -138,6 +141,9 @@ case "${1:-help}" in
       "  directory     Connect the company directory (scim, google or microsoft)" \
       "  scim-key      The key for SCIM" \
       "  login         Connect another company login, when nobody can sign in any more" \
+      "  test-login    Only for testing: sign in with a password and a code" \
+      "  mail          The mail server that sends those codes" \
+      "  sign-in-code  Show a code here, when there is no mail server" \
       "  backup        Make a backup now. Engram also does this every day" \
       "  check-backup  Restore the last backup next to the real one and compare" \
       "  restore       Go back to the last backup, or to a time: ./engram restore '2027-01-31 14:00:00+00'" \

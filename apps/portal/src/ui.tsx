@@ -72,6 +72,7 @@ type InputProps = {
   long?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  autoComplete?: string;
 };
 export const Input = ({ label, hint, value, onChange, long, type = 'text', ...rest }: InputProps) => (
   <Field label={label} hint={hint}>

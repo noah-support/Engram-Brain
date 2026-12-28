@@ -8,6 +8,11 @@ What is not built yet, and in which phase it follows. The state of what does exi
 - [ ] Measure the AI on the 100 invented messages, after two people have checked them
 - [ ] Measure the real cost for each 1,000 messages
 
+## Before real data
+
+- [ ] Connect the company login, which ends the [test sign-in](decisions/0012-a-test-sign-in.md) with passwords
+- [ ] Legal advice about reading messages of employees
+
 ## Phase 3: truth
 
 - [ ] Weigh the evidence, so that facts become confirmed, disputed or outdated. Until then every fact says “Not confirmed yet”

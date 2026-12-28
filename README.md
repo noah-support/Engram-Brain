@@ -33,7 +33,7 @@ You need Docker and git. This installs Engram on your own computer, at `http://l
 git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain && ./engram install
 ```
 
-It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. You need a company login that supports OpenID Connect, such as Google Workspace or Microsoft Entra ID.
+It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. People sign in with your company login, such as Google Workspace or Microsoft Entra ID. To try Engram without one, choose the test sign-in with an email address, a password and a code.
 
 The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates. The [Slack guide](docs/guides/slack.md) covers the first app and the AI models. The [test plan](docs/guides/test-environment.md) sets up a safe place to try everything.
 

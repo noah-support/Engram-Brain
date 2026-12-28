@@ -60,4 +60,13 @@ echo "7. Behind a tunnel, with another address"
 curl -fsS -H 'content-type: application/json' -H "origin: https://engram.example.com" -d "{\"code\":\"wrong-code-1\"}" "$ENGRAM_URL/api/setup/check" | grep -q false || fail "the new address is refused"
 grep -q '^ENGRAM_URL=https://engram.example.com$' "$ENGRAM_DATA/settings.env" || fail "the new address is not saved"
 
+echo "8. The test sign-in, with a code from the server"
+./engram test-login example.com >/dev/null
+post() { curl -sS -H 'content-type: application/json' -H "origin: https://engram.example.com" -D "$work/headers" -b "${jar:-none=1}" -d "$2" "$ENGRAM_URL$1"; }
+post /auth/password/new '{"email":"ann@example.com","name":"Ann","password":"a-long-test-password"}' | grep -q '"ok":true' || fail "a new account is refused"
+jar=$(sed -nE 's/^set-cookie: ([^;]+);.*/\1/ip' "$work/headers" | tr -d '\r')
+code=$(./engram sign-in-code ann@example.com | tail -1)
+post /auth/password/code "{\"code\":\"$code\"}" | grep -q '"to"' || fail "the code from the server is refused"
+rm "$work/headers"
+
 echo "The installation works."

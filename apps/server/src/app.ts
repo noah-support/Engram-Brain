@@ -1,6 +1,18 @@
 import { timingSafeEqual } from 'node:crypto';
 import * as cortex from '@engram/association-cortex';
-import { access, type Directory, hash, type Login, LoginError, scim } from '@engram/barrier';
+import {
+  Allowed,
+  access,
+  type Directory,
+  hash,
+  type Login,
+  LoginError,
+  MailSettings,
+  NewPassword,
+  type PasswordLogin,
+  safePath,
+  scim,
+} from '@engram/barrier';
 import {
   type Database,
   type KeyStore,
@@ -39,6 +51,8 @@ export interface Parts {
   directoryDb: Database;
   keys: KeyStore;
   login: Login;
+  /** Signing in with a password and a code. Only for testing. */
+  passwords: PasswordLogin;
   log: Log;
   url: string;
   scimToken?: string;
@@ -68,6 +82,7 @@ export function createApp(p: Parts) {
   const secure = p.url.startsWith('https:');
   const cookieName = secure ? '__Host-engram' : 'engram';
   const tripName = secure ? '__Host-engram-trip' : 'engram-trip';
+  const tryName = secure ? '__Host-engram-try' : 'engram-try';
   const cookie = { httpOnly: true, secure, sameSite: 'Lax', path: '/' } as const;
 
   app.use(
@@ -241,6 +256,9 @@ export function createApp(p: Parts) {
     return c.json({
       product,
       login: state.login,
+      /** Only for testing, so the portal says so on every page. */
+      password: await p.passwords.isOn(),
+      mail: await p.passwords.hasMail(),
       needsAdmin: state.admins === 0,
       returnAddress: p.login.returnAddress,
     });
@@ -269,6 +287,65 @@ export function createApp(p: Parts) {
     return c.json({ ok: true });
   });
 
+  app.post('/api/setup/password', async (c) => {
+    if (!setupLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(
+      c,
+      z.object({
+        code,
+        allowed: Allowed,
+        mail: MailSettings.omit({ secretRef: true })
+          .extend({ password: z.string().max(500).optional() })
+          .optional(),
+      }),
+    );
+    await p.passwords.connect(input.code, input.allowed, input.mail);
+    return c.json({ ok: true });
+  });
+
+  // Signing in with a password: first the address and the password, then the code from the mail.
+  const address = z.email().trim().toLowerCase().max(200);
+  const tried = (c: C, token: string) => {
+    setCookie(c, tryName, token, { ...cookie, sameSite: 'Strict', maxAge: 600 });
+    return c.json({ ok: true });
+  };
+  app.post('/auth/password', async (c) => {
+    if (!loginLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(c, z.object({ email: address, password: z.string().min(1).max(200) }));
+    return tried(c, await p.passwords.start(input.email, input.password));
+  });
+  app.post('/auth/password/new', async (c) => {
+    if (!loginLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(
+      c,
+      z.object({ email: address, name: z.string().trim().max(80).default(''), password: NewPassword }),
+    );
+    return tried(c, await p.passwords.startNew(input.email, input.name, input.password));
+  });
+  app.post('/auth/password/code', async (c) => {
+    if (!loginLimit(caller(c))) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const input = await read(
+      c,
+      z.object({
+        code: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/, 'The code has six digits'),
+        back: z.string().max(500).optional(),
+        setup: code.optional(),
+      }),
+    );
+    const done = await p.login.finishWithCode(
+      getCookie(c, tryName) ?? '',
+      input.code,
+      c.req.header('user-agent') ?? '',
+      input.setup,
+    );
+    deleteCookie(c, tryName, cookie);
+    setCookie(c, cookieName, done.token, { ...cookie, maxAge: done.hours * 3600 });
+    return c.json({ to: input.setup ? '/welcome' : safePath(input.back) });
+  });
+
   const leave = async (c: C, options: { strong?: boolean; code?: string; back?: string }) => {
     const { to, trip } = await p.login.start(options);
     setCookie(c, tripName, trip, { ...cookie, maxAge: 600 });
@@ -276,6 +353,8 @@ export function createApp(p: Parts) {
   };
   app.get('/auth/start', async (c) => {
     if (!loginLimit(caller(c))) return c.text('Too many tries. Wait a minute.', 429);
+    if (await p.passwords.isOn())
+      return c.redirect(`/sign-in?back=${encodeURIComponent(safePath(c.req.query('back')))}`);
     return c.redirect(await leave(c, { strong: c.req.query('strong') === '1', back: c.req.query('back') }));
   });
   // The code goes in the body, so that it never ends up in an address or a log.
@@ -326,7 +405,15 @@ export function createApp(p: Parts) {
   };
 
   app.get('/api/me', async (c) =>
-    c.json(await as(c, async (tx) => ({ ...(await access.me(tx)), strong: await access.isStrong(tx) }))),
+    c.json(
+      await as(c, async (tx) => ({
+        ...(await access.me(tx)),
+        strong: await access.isStrong(tx),
+        test_sign_in: await tx.value(
+          `select coalesce(value ->> 'kind' = 'password', false) from brainstem.setting where key = 'login'`,
+        ),
+      })),
+    ),
   );
   app.patch('/api/me/preferences', async (c) => {
     const input = await read(
@@ -736,7 +823,7 @@ export function createApp(p: Parts) {
   admin.put('/settings/:key', async (c) => {
     const input = await read(c, z.object({ value: z.json(), why }));
     const key = c.req.param('key');
-    if (['login', 'directory'].includes(key) || /^ai\.(provider|work)\./.test(key))
+    if (['login', 'directory', 'mail'].includes(key) || /^ai\.(provider|work)\./.test(key))
       return c.json({ error: 'This setting cannot be changed here' }, 400);
     return c.json({
       result: await as(c, (tx) =>

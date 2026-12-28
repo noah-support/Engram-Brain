@@ -35,6 +35,13 @@ const Center = ({ title, children }: { title: string; children: ReactNode }) => 
 
 export function SignIn() {
   const { problem, back } = useSearch({ strict: false }) as Data;
+  const state = useQuery(get('/setup'));
+  if (state.data?.password)
+    return (
+      <Center title={t('Sign in to Engram')}>
+        <PasswordSignIn mail={state.data.mail} back={back} />
+      </Center>
+    );
   return (
     <Center title={t('Sign in to Engram')}>
       {problem && (
@@ -57,6 +64,179 @@ export function SignIn() {
   );
 }
 
+/** For testing: an address and a password, then a code from the mail. With "setup", the first admin. */
+function PasswordSignIn({ mail, back, setup }: { mail: boolean; back?: string; setup?: string }) {
+  const [isNew, setNew] = useState(!!setup);
+  const [sent, setSent] = useState(false);
+  const [f, setF] = useState({ email: '', name: '', password: '', code: '' });
+  const start = useSend(() => setSent(true));
+  const finish = useSend((r) => location.assign(r.to));
+  if (sent)
+    return (
+      <Form
+        label={t('Sign in')}
+        send={finish}
+        ready={/^\d{6}$/.test(f.code.trim())}
+        submit={() =>
+          finish.mutate({
+            path: '/auth/password/code',
+            body: { code: f.code.trim(), back: back ?? '/explore', setup },
+          })
+        }
+      >
+        <p className="text-muted">
+          {mail
+            ? t('If {email} may sign in, it now gets a mail with a code. The code works for 10 minutes.', {
+                email: f.email,
+              })
+            : t(
+                'This installation does not send mail. Ask the person who runs the server for your code. They run: ./engram sign-in-code {email}',
+                { email: f.email },
+              )}
+        </p>
+        <Input
+          label={t('Code of six digits')}
+          autoComplete="one-time-code"
+          value={f.code}
+          onChange={(code) => setF({ ...f, code })}
+          autoFocus
+        />
+        <div>
+          <Button
+            onClick={() => {
+              setSent(false);
+              setF({ ...f, code: '' });
+            }}
+          >
+            {t('Back')}
+          </Button>
+        </div>
+      </Form>
+    );
+  return (
+    <>
+      <Form
+        label={t('Continue')}
+        send={start}
+        ready={!!(f.email.includes('@') && (isNew ? f.password.length >= 12 : f.password))}
+        submit={() =>
+          start.mutate(
+            isNew
+              ? {
+                  path: '/auth/password/new',
+                  body: { email: f.email, name: f.name, password: f.password },
+                }
+              : { path: '/auth/password', body: { email: f.email, password: f.password } },
+          )
+        }
+      >
+        {isNew && (
+          <p className="text-muted">
+            {t(
+              'Choose a password that you use nowhere else. You also get a code, to prove that the address is yours.',
+            )}
+          </p>
+        )}
+        <Input
+          label={t('Email address')}
+          type="email"
+          autoComplete="username"
+          value={f.email}
+          onChange={(email) => setF({ ...f, email })}
+        />
+        {isNew && (
+          <Input
+            label={t('Your name')}
+            autoComplete="name"
+            value={f.name}
+            onChange={(name) => setF({ ...f, name })}
+          />
+        )}
+        <Input
+          label={isNew ? t('New password') : t('Password')}
+          hint={isNew ? t('At least 12 characters') : undefined}
+          type="password"
+          autoComplete={isNew ? 'new-password' : 'current-password'}
+          value={f.password}
+          onChange={(password) => setF({ ...f, password })}
+        />
+      </Form>
+      {!setup && (
+        <p className="mt-6">
+          <button
+            type="button"
+            className="cursor-pointer text-primary underline"
+            onClick={() => {
+              start.reset();
+              setNew(!isNew);
+            }}
+          >
+            {isNew ? t('I already have a password') : t('New here, or forgot your password?')}
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The setup of the test sign-in: who may come in, and which server sends the codes. */
+function TestSignIn({ code, done }: { code: string; done: () => void }) {
+  const [f, setF] = useState({ allowed: '', host: '', port: '587', user: '', password: '', from: '' });
+  const send = useSend(done);
+  return (
+    <Form
+      label={t('Continue')}
+      send={send}
+      ready={!!(f.allowed.trim() && (!f.host.trim() || (f.port && f.from.includes('@'))))}
+      submit={() =>
+        send.mutate({
+          path: '/setup/password',
+          body: {
+            code,
+            allowed: f.allowed.split(/[\s,]+/).filter(Boolean),
+            mail: f.host.trim()
+              ? { host: f.host, port: f.port, user: f.user, password: f.password, from: f.from }
+              : undefined,
+          },
+        })
+      }
+    >
+      <Input
+        label={t('Who may sign in')}
+        hint={t('Whole addresses, or the email domain of your company. Include your own address.')}
+        long
+        value={f.allowed}
+        onChange={(allowed) => setF({ ...f, allowed })}
+      />
+      <Input
+        label={t('Mail server')}
+        hint={t('Sends the codes, such as smtp.example.com. Leave it empty to read codes on the server.')}
+        value={f.host}
+        onChange={(host) => setF({ ...f, host })}
+      />
+      {f.host.trim() && (
+        <>
+          <Input label={t('Port')} value={f.port} onChange={(port) => setF({ ...f, port })} />
+          <Input label={t('User name')} value={f.user} onChange={(user) => setF({ ...f, user })} />
+          <Input
+            label={t('Password of the mail server')}
+            hint={t('Stored encrypted, outside the database.')}
+            type="password"
+            value={f.password}
+            onChange={(password) => setF({ ...f, password })}
+          />
+          <Input
+            label={t('Address that sends the codes')}
+            type="email"
+            value={f.from}
+            onChange={(from) => setF({ ...f, from })}
+          />
+        </>
+      )}
+    </Form>
+  );
+}
+
 const providers: Record<string, { name: string; issuer: string; help: string }> = {
   google: {
     name: 'Google Workspace',
@@ -72,6 +252,11 @@ const providers: Record<string, { name: string; issuer: string; help: string }> 
     name: 'Other (OpenID Connect)',
     issuer: '',
     help: 'Make a web application in your company login, such as Okta or Keycloak.',
+  },
+  test: {
+    name: 'None yet: email, password and a code',
+    issuer: '',
+    help: 'Only for testing. Connect your company login before you use real data.',
   },
 };
 
@@ -133,7 +318,32 @@ export function Setup() {
         </Form>
       </Center>
     );
+  if (step === 3)
+    return (
+      <Center title={t('Make your account')}>
+        <PasswordSignIn mail={!!state.data?.mail} setup={code} />
+      </Center>
+    );
   const p = providers[kind]!;
+  const which = (
+    <Select
+      label={t('Which login does your company use?')}
+      hint={t(p.help)}
+      value={kind}
+      onChange={(v) => {
+        setKind(v);
+        setF({ ...f, issuer: providers[v]!.issuer });
+      }}
+      options={Object.entries(providers).map(([k, v]) => [k, t(v.name)])}
+    />
+  );
+  if (kind === 'test')
+    return (
+      <Center title={t('Connect your company login')}>
+        <div className="mb-5">{which}</div>
+        <TestSignIn code={code} done={() => state.refetch().then(() => setStep(3))} />
+      </Center>
+    );
   return (
     <Center title={t('Connect your company login')}>
       <p className="mb-6 text-muted">{t('People sign in to Engram with the account they already have.')}</p>
@@ -150,16 +360,7 @@ export function Setup() {
           })
         }
       >
-        <Select
-          label={t('Which login does your company use?')}
-          hint={t(p.help)}
-          value={kind}
-          onChange={(v) => {
-            setKind(v);
-            setF({ ...f, issuer: providers[v]!.issuer });
-          }}
-          options={Object.entries(providers).map(([k, v]) => [k, v.name])}
-        />
+        {which}
         <div>
           <p className="font-medium">{t('Address to come back to')}</p>
           <p className="text-sm text-muted">{t('Copy this into the company login.')}</p>

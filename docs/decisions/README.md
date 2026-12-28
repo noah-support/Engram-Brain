@@ -15,3 +15,4 @@ One file for each major decision, with its alternatives and its price. A decisio
 | [0009](0009-message-text-in-the-database.md) | The text of messages is in the database |
 | [0010](0010-admins-choose-the-ai-models.md) | Admins choose the AI models |
 | [0011](0011-what-a-connection-may-open.md) | Private spaces need a link of their own |
+| [0012](0012-a-test-sign-in.md) | A sign-in with a password, only for testing |
