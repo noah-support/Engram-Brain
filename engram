@@ -97,6 +97,7 @@ case "${1:-help}" in
   directory) need_install; shift; manage directory "$@" ;;
   login) need_install; shift; manage login "$@" ;;
   test-login) need_install; shift; manage test-login "$@" ;;
+  test-people) need_install; shift; manage test-people "$@" ;;
   mail) need_install; shift; manage mail "$@" ;;
   sign-in-code) need_install; shift; manage sign-in-code "$@" ;;
   backup) need_install; compose exec -T backup backup.sh now ;;
@@ -142,6 +143,7 @@ case "${1:-help}" in
       "  scim-key      The key for SCIM" \
       "  login         Connect another company login, when nobody can sign in any more" \
       "  test-login    Only for testing: sign in with a password and a code" \
+      "  test-people   Only for testing: make three invented people, Ann, Bob and Eve" \
       "  mail          The mail server that sends those codes" \
       "  sign-in-code  Show a code here, when there is no mail server" \
       "  backup        Make a backup now. Engram also does this every day" \

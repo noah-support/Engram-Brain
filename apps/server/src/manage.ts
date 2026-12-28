@@ -10,6 +10,7 @@ import {
   MailSettings,
   mailer,
   newSignInCode,
+  storePassword,
 } from '@engram/barrier';
 import { databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
 import pg from 'pg';
@@ -18,6 +19,20 @@ const config = loadConfig();
 const owner = config.databaseUrl('engram_owner');
 const [command, ...args] = process.argv.slice(2);
 
+type Ask = (text: string, values?: unknown[]) => Promise<any[]>;
+/** All of it, or nothing. */
+async function together(work: (ask: Ask) => Promise<void>) {
+  const db = new pg.Client({ connectionString: owner });
+  await db.connect();
+  try {
+    await db.query('begin');
+    await work(async (text, values = []) => (await db.query(text, values)).rows);
+    await db.query('commit');
+  } finally {
+    // Ending the connection undoes what was not finished.
+    await db.end();
+  }
+}
 async function sql(text: string, values: unknown[] = []) {
   const db = new pg.Client({ connectionString: owner });
   await db.connect();
@@ -129,6 +144,60 @@ switch (command) {
     console.log('Saved. Everyone signs in again, with a password and a code. Only use this for testing.');
     break;
   }
+  case 'test-people': {
+    // Three invented people to test with. Only on an empty installation, so it never adds an admin to a real one.
+    const [mailbox = 'test@example.com'] = args;
+    const [box, domain] = mailbox.toLowerCase().split('@');
+    const people = ['Ann', 'Bob', 'Eve'].map((name) => ({
+      name: `${name} Test`,
+      email: args.length ? `${box}+${name.toLowerCase()}@${domain}` : `${name.toLowerCase()}@${domain}`,
+      password: newCode(),
+    }));
+    const allowed = Allowed.safeParse(people.map((p) => p.email));
+    if (!allowed.success || args.length > 1 || box!.includes('+')) {
+      console.error('Use: test-people [your own email address]');
+      process.exit(2);
+    }
+    const stored = await Promise.all(people.map((p) => storePassword(p.password)));
+    let empty = true;
+    await together(async (ask) => {
+      await ask('lock table barrier.principal in share row exclusive mode');
+      const [state] = await ask(`select count(*)::int as n from barrier.principal where type = 'user'`);
+      empty = state.n === 0;
+      if (!empty) return;
+      await ask(`update brainstem.setting set value = $1, changed_at = now() where key = 'login'`, [
+        JSON.stringify({ kind: 'password', allowed: allowed.data }),
+      ]);
+      for (const [i, p] of people.entries()) {
+        const [{ id }] = await ask(
+          `insert into barrier.principal (type, name, email) values ('user', $1, $2) returning id`,
+          [p.name, p.email],
+        );
+        await ask('insert into barrier.password (email, salt, hash) values ($1, $2, $3)', [
+          p.email,
+          stored[i]!.salt,
+          stored[i]!.hash,
+        ]);
+        // Ann and Bob are admins, because risky actions need two. Eve has no rights at all.
+        if (i < 2)
+          await ask(
+            `insert into barrier.principal_role select $1, id from barrier.role
+              where kind in ('system_admin', 'access_admin', 'connection_admin', 'security_officer')`,
+            [id],
+          );
+      }
+      await ask('delete from barrier.setup_code where used_at is null');
+      await ask(`select barrier.audit('server_test_people', 'principal', null)`);
+    });
+    if (!empty) {
+      console.error('There are already people here. This only works on an empty installation.');
+      process.exit(2);
+    }
+    for (const p of people) console.log(`${p.email}   ${p.password}`);
+    console.log('\nWrite these passwords down: they are not shown again. Only use this for testing.');
+    console.log(`Make the code for each sign-in with: ./engram sign-in-code ${people[0]!.email}`);
+    break;
+  }
   case 'mail': {
     const [host, port, from, user = ''] = args;
     const s = MailSettings.safeParse({ host, port, from, user });
@@ -192,7 +261,7 @@ switch (command) {
   }
   default:
     console.error(
-      'Use: migrate | setup-code | login | test-login | mail | sign-in-code | directory | counts',
+      'Use: migrate | setup-code | login | test-login | test-people | mail | sign-in-code | directory | counts',
     );
     process.exit(2);
 }

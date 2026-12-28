@@ -36,6 +36,32 @@ async function join_(email: string, password = secret, more = {}) {
 }
 const wrongOf = (code: string) => (code === '000000' ? '000001' : '000000');
 
+/** Runs commands the way the "engram" script does. */
+const run =
+  (database: string, folder: string) =>
+  (args: string[], input = '') => {
+    const child = spawn(process.execPath, ['apps/server/src/manage.ts', ...args], {
+      env: {
+        ...process.env,
+        ENGRAM_DB_HOST: process.env.TEST_DATABASE_HOST ?? '127.0.0.1:55432',
+        ENGRAM_DB_NAME: database,
+        ENGRAM_STORE: folder,
+        ENGRAM_SECRET_DB_ENGRAM_OWNER: 'dev',
+        ENGRAM_SECRET_DB_ENGRAM_WEB: passwords.engram_web,
+        ENGRAM_SECRET_MASTER_KEY: 'a-master-key-for-tests-only-123456789',
+      },
+    });
+    child.stdin.end(input);
+    let out = '';
+    for (const from of [child.stdout, child.stderr])
+      from.on('data', (d) => {
+        out += d;
+      });
+    return new Promise<{ code: number | null; out: string }>((done) =>
+      child.on('close', (code) => done({ code, out })),
+    );
+  };
+
 test('while the company login is used, passwords are off', async () => {
   const b = s.browser();
   expect((await post(b, '/auth/password', { email: 'ann@example.com', password: secret })).status).toBe(400);
@@ -186,28 +212,7 @@ test('the web server cannot read a password or a code, and a short password is r
 
 test('from the server: a code without mail, and the company login ends the test sign-in', async () => {
   const [folder, other] = await Promise.all([mkdtemp(join(tmpdir(), 'engram-test-')), companyLogin()]);
-  const manage = (args: string[], input = '') => {
-    const child = spawn(process.execPath, ['apps/server/src/manage.ts', ...args], {
-      env: {
-        ...process.env,
-        ENGRAM_DB_HOST: process.env.TEST_DATABASE_HOST ?? '127.0.0.1:55432',
-        ENGRAM_DB_NAME: s.data.name,
-        ENGRAM_STORE: folder,
-        ENGRAM_SECRET_DB_ENGRAM_OWNER: 'dev',
-        ENGRAM_SECRET_DB_ENGRAM_WEB: passwords.engram_web,
-        ENGRAM_SECRET_MASTER_KEY: 'a-master-key-for-tests-only-123456789',
-      },
-    });
-    child.stdin.end(input);
-    let out = '';
-    for (const from of [child.stdout, child.stderr])
-      from.on('data', (d) => {
-        out += d;
-      });
-    return new Promise<{ code: number | null; out: string }>((done) =>
-      child.on('close', (code) => done({ code, out })),
-    );
-  };
+  const manage = run(s.data.name, folder);
   try {
     expect((await manage(['sign-in-code', 'nora@example.com'])).code).toBe(2);
     const b = s.browser();
@@ -270,5 +275,36 @@ test('mail goes out through a real connection, and never unencrypted to another 
     expect(heard.join('')).not.toContain('654321');
   } finally {
     server.close();
+  }
+});
+
+test('three invented people: two admins and one without rights, but only while there is nobody', async () => {
+  const [fresh, folder] = await Promise.all([testServer(), mkdtemp(join(tmpdir(), 'engram-people-'))]);
+  const manage = run(fresh.data.name, folder);
+  try {
+    expect((await manage(['test-people', 'not an address'])).code).toBe(2);
+    const made = await manage(['test-people', 'Me@example.com']);
+    expect(made.code).toBe(0);
+    const people = [...made.out.matchAll(/^(\S+@\S+) {3}(\S+)$/gm)].map((m) => [m[1]!, m[2]!] as const);
+    expect(people.map(([email]) => email)).toEqual([
+      'me+ann@example.com',
+      'me+bob@example.com',
+      'me+eve@example.com',
+    ]);
+    const admins = [];
+    for (const [email, password] of people) {
+      const b = fresh.browser();
+      expect((await post(b, '/auth/password', { email, password })).status).toBe(200);
+      const code = (await manage(['sign-in-code', email])).out.trim();
+      expect((await post(b, '/auth/password/code', { code })).status).toBe(200);
+      admins.push((await b.get('/me')).admin.length > 0);
+    }
+    expect(admins).toEqual([true, true, false]);
+    expect(await fresh.browser().get('/setup')).toMatchObject({ needsAdmin: false, password: true });
+    expect((await fresh.browser().api('POST', '/setup/check', { code: setupCode })).body.valid).toBe(false);
+    expect((await manage(['test-people'])).code).toBe(2);
+    expect(await fresh.data.one(`select count(*) from barrier.principal where type = 'user'`)).toBe(3);
+  } finally {
+    await Promise.all([fresh.stop(), rm(folder, { recursive: true })]);
   }
 });

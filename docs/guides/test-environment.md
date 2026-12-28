@@ -10,13 +10,12 @@ This plan ends with a real Slack message that becomes a fact, and with proof tha
 | What | Why |
 | --- | --- |
 | A computer with Docker, 8 GB of memory and 10 GB free. It stays on during the test | Runs Engram |
-| Three people with their own email address: Ann, Bob and Eve in this plan | Risky actions need two admins. Eve proves that others see nothing |
-| Optional: the details of a mail server (SMTP) | Sends the codes for signing in. Without it, you make each code on the server |
+| One email address of your own that accepts a plus, such as `you+ann@example.com`. Gmail and Google Workspace do | Gives you three accounts with one mailbox. Engram makes Ann, Bob and Eve for you |
 | A free [ngrok](https://ngrok.com) account | Slack needs an address on the internet. Free accounts get one fixed address |
 | A Slack workspace for testing | A free workspace or a [developer sandbox](https://docs.slack.dev/tools/developer-sandboxes) |
 | An API key with a low spending limit, or a model on your own server | Reads the messages |
 
-Use a separate browser profile for each person.
+One person can do everything. Use a separate browser profile for Ann, Bob and Eve.
 
 ## 1. Open the tunnel
 
@@ -40,28 +39,45 @@ git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain
 ENGRAM_URL=https://<your-ngrok-address> ENGRAM_TUNNEL=1 ./engram install
 ```
 
-The first time takes a few minutes. Keep the one-time code that you see at the end.
+The first time takes a few minutes. You do not need the one-time code at the end: step 3 replaces it.
 
 **Check:** `./engram status` shows `web` as healthy, and your ngrok address opens the page “Welcome to Engram”.
 
-## 3. Set up signing in
+## 3. Make the test people
 
-1. Enter the one-time code.
-2. Choose **None yet: email, password and a code**.
-3. Fill in the addresses of Ann, Bob and Eve, or the email domain of your company.
-4. Fill in your mail server, or leave it empty. Without one, whoever runs the server makes a code each time somebody waits for it: `./engram sign-in-code ann@example.com`.
-5. Make the account of Ann: address, name and a new password. Then fill in the six digits.
+In the folder of Engram, with your own address:
 
-**Check:** Ann sees “Hello Ann, three steps to start”, and every page says “This is a test installation”.
+```sh
+./engram test-people you@example.com
+```
 
-To test with your company login instead, choose it in step 2. The address to come back to is `https://<your-ngrok-address>/auth/callback`. For Google, make a client of the type **Web application** in [Google Auth Platform](https://console.cloud.google.com/auth/clients), with the audience **Internal**. Google shows the secret only once.
+This makes three invented people, and shows a password for each. Write the passwords down, because you see them only once.
+
+| Person | Address | Rights |
+| --- | --- | --- |
+| Ann | `you+ann@example.com` | Admin |
+| Bob | `you+bob@example.com` | Admin, because risky actions need two |
+| Eve | `you+eve@example.com` | None. Eve proves that others see nothing |
+
+All mail to these addresses arrives in your own mailbox. Slack needs that for its invitations.
+
+> [!TIP]
+> Do you only want to look around, without Slack? Leave your address out. The people are then `ann@example.com`, `bob@example.com` and `eve@example.com`, which do not exist outside Engram.
+
+Sign in as each of them, in their own browser profile:
+
+1. Fill in the address and the password.
+2. When Engram asks for a code, make it in the terminal: `./engram sign-in-code you+ann@example.com`.
+3. Fill in the six digits.
+
+**Check:** all three can sign in, and every page says “This is a test installation”.
+
+The admin pages ask for the password and a code again after half an hour. To get the codes by mail instead, connect a mail server with `./engram mail`, as the [installation guide](install.md) shows.
 
 ## 4. Set up the company
 
-1. Let Bob and Eve choose **New here, or forgot your password?** and make their account, each in their own browser profile.
-2. As Ann, make Bob the second admin.
-3. As Ann, make two regions: `Projects` and `Finance`.
-4. Under **People and access**, name Bob as owner of `Projects` and Eve as owner of `Finance`. Each of them accepts under **Requests**.
+1. As Ann, open **People and access** and make two regions: `Projects` and `Finance`.
+2. On the same page, name Bob as owner of `Projects` and Eve as owner of `Finance`. Each of them accepts under **Requests**.
 
 **Check:** Bob does not see `Finance`, and Eve does not see `Projects`. Ann is an admin, but cannot read either.
 
@@ -75,7 +91,7 @@ To test with your company login instead, choose it in step 2. The address to com
 
 ## 6. Connect Slack
 
-1. Add Ann, Bob and Eve to the Slack workspace, with **the same email addresses** as in Engram. Engram recognises them by that address.
+1. Invite `you+ann@…`, `you+bob@…` and `you+eve@…` to the Slack workspace, and accept each invitation from your mailbox in the browser profile of that person. Engram recognises people by their address, so it must be **exactly the same**.
 2. Follow steps 2 and 4 of the [Slack guide](slack.md). Bob approves the connection.
 3. Make three channels and invite the app with `/invite @Engram`:
 
@@ -125,7 +141,7 @@ The first line waits until you paste the key, and does not show it. The short ru
 
 ## 9. Clean up
 
-Remove the app in Slack, the AI key and, if you made one, the client in the company login. Stop the tunnel. Then, in the folder of Engram:
+Remove the app in Slack and the AI key. Stop the tunnel. Then, in the folder of Engram:
 
 ```sh
 docker compose --env-file data/settings.env -f setup/compose.yaml down -v
@@ -138,7 +154,7 @@ docker compose --env-file data/settings.env -f setup/compose.yaml down -v
 
 | You see | Look at |
 | --- | --- |
-| No code arrives | Look in the spam folder. Is the address on the list? `./engram logs web` says when a mail could not be sent. `./engram sign-in-code <address>` always works |
+| No code arrives | Without a mail server, codes are not sent. With one, look in the spam folder. `./engram logs web` says when a mail could not be sent. `./engram sign-in-code <address>` always works |
 | Slack does not accept the address | Is the tunnel open? Does `https://<your-ngrok-address>/status` work on your phone? |
 | Slack stays on “Waits for a second admin” | Bob approves it under **People and access**, **Requests** |
 | Messages stay on “waiting” | Wait 15 minutes. Then check **AI models** and `./engram logs worker` |

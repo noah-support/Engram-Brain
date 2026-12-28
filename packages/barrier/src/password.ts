@@ -71,6 +71,11 @@ const derive = (password: string, salt: Buffer) =>
       (error, key) => (error ? fail(error) : done(key)),
     ),
   );
+/** What is stored of a new password. */
+export async function storePassword(password: string) {
+  const salt = randomBytes(16);
+  return { salt, hash: await derive(password, salt) };
+}
 export const newSignInCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 
 export class PasswordLogin {
@@ -159,8 +164,7 @@ export class PasswordLogin {
   /** Step 1 for a new account or a forgotten password. Never tells whether the address may sign in. */
   async startNew(email: string, name: string, password: string): Promise<string> {
     await this.#must();
-    const salt = randomBytes(16);
-    const key = await derive(password, salt);
+    const { salt, hash: key } = await storePassword(password);
     const token = newToken();
     const code = newSignInCode();
     const send = await this.#db.as({}, (tx) =>
