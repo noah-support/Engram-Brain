@@ -1,6 +1,7 @@
 import { CircleCheck, Clock, Pause, Plug, Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ago, type Data, number, t } from '../api.ts';
+import { useMe } from '../main.tsx';
 import {
   Button,
   Chip,
@@ -13,6 +14,7 @@ import {
   Problem,
   Row,
   Rows,
+  Section,
   Select,
   useSay,
   useSend,
@@ -34,6 +36,7 @@ const parts: [string, string, string][] = [
 ];
 
 export function Sources() {
+  const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   return (
@@ -90,6 +93,11 @@ export function Sources() {
                 })}
               </Rows>
             )}
+            {me.admin.includes('system_admin') && (
+              <div className="mt-10">
+                <AiKey />
+              </div>
+            )}
             <Drawer
               title={list.find((c: Data) => c.id === open)?.name ?? ''}
               open={!!open}
@@ -104,6 +112,62 @@ export function Sources() {
         <Connect done={() => setAdding(false)} />
       </Drawer>
     </Page>
+  );
+}
+
+function AiKey() {
+  const say = useSay();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ key: '', why: '' });
+  const send = useSend((r) => {
+    setOpen(false);
+    setF({ key: '', why: '' });
+    say(r.result === 'waiting' ? t('Saved. A second admin has to approve it.') : t('Saved'));
+  });
+  return (
+    <Section
+      title={t('AI model')}
+      action={<Button onClick={() => setOpen(true)}>{t('Change the key')}</Button>}
+    >
+      <Load path="/admin/settings">
+        {(settings) => {
+          const has = !!settings.find((s: Data) => s.key === 'ai.key')?.value;
+          return (
+            <p className="border-y py-4 text-muted">
+              {has
+                ? t('Engram has a key and reads new messages.')
+                : t('There is no key yet. Messages wait until there is one.')}
+            </p>
+          );
+        }}
+      </Load>
+      <Drawer title={t('AI model')} open={open} onClose={() => setOpen(false)}>
+        <Form
+          send={send}
+          ready={f.key.trim().length > 9}
+          submit={() => send.mutate({ path: '/admin/ai-key', body: f })}
+        >
+          <p className="text-muted">
+            {t(
+              'Engram sends the text of messages in linked channels to Anthropic to find facts in it. Use a key with a spending limit.',
+            )}
+          </p>
+          <Input
+            label={t('Anthropic API key')}
+            hint={t('Stored encrypted, outside the database.')}
+            type="password"
+            value={f.key}
+            onChange={(key) => setF({ ...f, key })}
+          />
+          <Input
+            label={t('Why does the company need this?')}
+            long
+            value={f.why}
+            onChange={(why) => setF({ ...f, why })}
+          />
+        </Form>
+      </Drawer>
+    </Section>
   );
 }
 
@@ -136,6 +200,39 @@ function Connect({ done }: { done: () => void }) {
           'Slack is the first app. Engram reads public channels, and private channels where a member adds it. It never reads direct messages, group messages or files.',
         )}
       </p>
+      <Load path="/admin/apps/slack">
+        {(app) => (
+          <div className="min-w-0">
+            <h3>{t('First make the app in Slack')}</h3>
+            <ol className="mt-2 mb-4 list-decimal space-y-1 pl-5 text-muted">
+              <li>
+                {t('Copy the settings below.')}{' '}
+                <button
+                  type="button"
+                  className="font-medium text-primary underline"
+                  onClick={() => navigator.clipboard.writeText(app.manifest).then(() => say(t('Copied')))}
+                >
+                  {t('Copy')}
+                </button>
+              </li>
+              <li>{t('In Slack, open api.slack.com/apps, choose Create New App and From a manifest.')}</li>
+              <li>
+                {t('Paste the settings and install the app. Slack must be able to reach {address}.', {
+                  address: app.events,
+                })}
+              </li>
+              <li>{t('Copy the bot token and the signing secret to the fields below.')}</li>
+            </ol>
+            <pre
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a part that scrolls must work with the keyboard
+              tabIndex={0}
+              className="max-h-40 overflow-auto rounded-lg border bg-background p-3 text-xs"
+            >
+              {app.manifest}
+            </pre>
+          </div>
+        )}
+      </Load>
       <Input label={t('Name')} value={f.name} onChange={(name) => setF({ ...f, name })} />
       <Input
         label={t('Bot token')}
@@ -169,6 +266,11 @@ function Detail({ c }: { c: Data }) {
     <div className="grid gap-8">
       {(c.status === 'active' || c.status === 'paused') && (
         <div>
+          {c.failed > 0 && (
+            <Button className="mr-3" onClick={() => act.mutate({ path: `/admin/connections/${c.id}/retry` })}>
+              {t('Try the failed ones again')}
+            </Button>
+          )}
           <Button
             busy={act.isPending}
             onClick={() =>
@@ -196,7 +298,10 @@ function Detail({ c }: { c: Data }) {
                 {d.bindings.map((b: Data) => (
                   <Row
                     key={b.id}
-                    title={b.selector || t('The whole app')}
+                    title={
+                      d.spaces.find((s: Data) => s.external_ref === b.selector)?.name ??
+                      (b.selector || t('The whole app'))
+                    }
                     sub={t(parts.find((p) => p[0] === b.part)![1])}
                   >
                     <span>{b.region}</span>
@@ -235,7 +340,10 @@ function Detail({ c }: { c: Data }) {
                 onChange={(v) => setF({ ...f, part: v })}
                 options={parts.map(([k, v]) => [k, t(v)])}
               />
-              {f.part !== 'connection' && (
+              {f.part === 'space' && (
+                <Channels id={c.id} value={f.selector} onChange={(selector) => setF({ ...f, selector })} />
+              )}
+              {f.part !== 'connection' && f.part !== 'space' && (
                 <Input
                   label={t('Which one')}
                   hint={t(part[2])}
@@ -258,5 +366,33 @@ function Detail({ c }: { c: Data }) {
       </section>
       {act.error && <Problem error={act.error} />}
     </div>
+  );
+}
+
+function Channels({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <Load path={`/admin/connections/${id}`}>
+      {(d) => (
+        <Select
+          label={t('Which one')}
+          hint={
+            d.spaces.length
+              ? t(
+                  'A private channel is only here when someone added the app to it. Its members have to know that Engram reads along.',
+                )
+              : t('The list appears within a minute after the app is approved.')
+          }
+          value={value}
+          onChange={onChange}
+          options={[
+            ['', t('Choose')],
+            ...d.spaces.map((s: Data): [string, string] => [
+              s.external_ref,
+              s.is_private ? t('{name} (private)', { name: s.name }) : s.name,
+            ]),
+          ]}
+        />
+      )}
+    </Load>
   );
 }

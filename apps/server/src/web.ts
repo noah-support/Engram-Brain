@@ -1,14 +1,19 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { loadConfig } from '@engram/brainstem';
+import { Thalamus } from '@engram/senses';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.ts';
-import { openParts } from './parts.ts';
+import { connectors, openParts } from './parts.ts';
 
 const config = loadConfig();
 const parts = openParts(config);
-const app = createApp({ ...parts, scimToken: config.secret('scim_token') });
+const app = createApp({
+  ...parts,
+  scimToken: config.secret('scim_token'),
+  thalamus: new Thalamus({ db: parts.intakeDb, keys: parts.keys, connectors }),
+});
 
 // The portal: files with a hash in their name stay in the browser, the page itself does not.
 const portal = process.env.ENGRAM_PORTAL ?? new URL('../../portal/dist', import.meta.url).pathname;
@@ -33,7 +38,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const)
     // Finish what is running, then stop.
     setTimeout(() => process.exit(1), 10_000).unref();
     server.close(async () => {
-      await Promise.all([parts.db.close(), parts.directoryDb.close()]);
+      await Promise.all([parts.db.close(), parts.directoryDb.close(), parts.intakeDb.close()]);
       process.exit(0);
     });
   });

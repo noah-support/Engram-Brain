@@ -185,7 +185,7 @@ function TypeDetail({ type, types }: { type: Data; types: Data[] }) {
         {type.attributes.map((a: Data) => (
           <Row
             key={a.id}
-            onClick={type.can_manage ? () => setEdit(a) : undefined}
+            onClick={a.can_manage ? () => setEdit(a) : undefined}
             title={
               <>
                 {a.name}
@@ -202,7 +202,11 @@ function TypeDetail({ type, types }: { type: Data; types: Data[] }) {
                 {t('Sensitive')}
               </Chip>
             )}
-            <Chip>{of(levels, a.keep_level)}</Chip>
+            {a.is_new ? (
+              <Chip tone="warn">{t('Found by AI. Choose how much to keep.')}</Chip>
+            ) : (
+              <Chip>{of(levels, a.keep_level)}</Chip>
+            )}
           </Row>
         ))}
       </Rows>

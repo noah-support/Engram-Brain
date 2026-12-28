@@ -111,15 +111,56 @@ test('the key of an app never comes back and is not in the database', async () =
     system: 'slack',
     name: 'Slack',
     mode: 'push',
-    secret: 'xoxb-very-secret',
+    secret: JSON.stringify({ botToken: 'xoxb-very-secret', signingSecret: 'another-secret' }),
   });
   expect(made.status).toBe(201);
   const ref = await s.data.one('select secret_ref from senses.connection');
   expect(ref).not.toContain('secret');
-  expect(await s.keys.get(ref)).toBe('xoxb-very-secret');
+  expect(await s.keys.get(ref)).toContain('xoxb-very-secret');
   expect(JSON.stringify([await ann.get('/admin/connections'), await ann.get('/admin/settings')])).not.toMatch(
     /xoxb|secretRef/,
   );
+});
+
+test('a mistake in the keys of an app shows at once', async () => {
+  const send = (secret: string, system = 'slack') =>
+    ann.api('POST', '/admin/connections', { system, name: 'Slack', mode: 'push', secret });
+  for (const r of [
+    await send('xoxb-1'),
+    await send('{"botToken":"xoxp-1","signingSecret":"12345678"}'),
+    await send('{}', 'nothing'),
+  ])
+    expect(r.status).toBe(400);
+  const app = await ann.get('/admin/apps/slack');
+  expect(app.events).toBe('http://localhost:8080/hooks/slack');
+  expect(
+    JSON.parse(app.manifest).oauth_config.scopes.bot.some((x: string) => /write|im:|mpim:/.test(x)),
+  ).toBe(false);
+  expect((await eve.api('GET', '/admin/apps/slack')).status).toBe(403);
+});
+
+test('the AI key needs a second admin and never comes back', async () => {
+  const key = 'sk-ant-invented-key-for-tests';
+  expect((await cas.api('POST', '/admin/ai-key', { key })).status).toBe(403);
+  expect((await ann.api('PUT', '/admin/settings/ai.key', { value: { secretRef: 'x' } })).status).toBe(400);
+  expect((await ann.api('POST', '/admin/ai-key', { key })).body.result).toBe('waiting');
+  const ask = (await bob.get('/approvals')).find((a: any) => a.payload?.key === 'ai.key');
+  expect((await ann.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(403);
+  expect((await bob.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(200);
+  const { secretRef } = await s.data.one(`select value from brainstem.setting where key = 'ai.key'`);
+  expect(await s.keys.get(secretRef)).toBe(key);
+  expect(JSON.stringify(await ann.get('/admin/settings'))).not.toMatch(/sk-ant|secretRef/);
+});
+
+test('facts: something hidden looks the same as something that does not exist', async () => {
+  expect(await eve.get('/memories?search=nova')).toEqual([]);
+  for (const path of ['/memories/', '/entities/'])
+    expect((await eve.api('GET', path + crypto.randomUUID())).status).toBe(404);
+  const none = crypto.randomUUID();
+  expect((await eve.api('POST', `/memories/${none}/move`, { to: 'x' })).status).toBe(403);
+  expect((await eve.api('POST', `/entities/${none}/merge`, { into: none })).status).toBe(403);
+  expect((await eve.api('POST', `/entities/${none}/split`, {})).status).toBe(403);
+  expect((await cas.api('POST', `/admin/connections/${none}/retry`, {})).status).toBe(403);
 });
 
 test('types: only the owner approves a new one', async () => {

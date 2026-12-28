@@ -8,13 +8,14 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
-import { Boxes, LayoutDashboard, Library, Plug, Users } from 'lucide-react';
+import { Boxes, LayoutDashboard, Library, Lightbulb, Plug, Users } from 'lucide-react';
 import { createContext, StrictMode, useContext, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiError, type Data, get, t } from './api.ts';
 import { Account } from './pages/account.tsx';
 import { Dashboard } from './pages/dashboard.tsx';
 import { Explore } from './pages/explore.tsx';
+import { Entity, Facts } from './pages/facts.tsx';
 import { People } from './pages/people.tsx';
 import { Schema } from './pages/schema.tsx';
 import { Sources } from './pages/sources.tsx';
@@ -70,6 +71,7 @@ function Shell() {
   const leads = admin.length > 0 || me.data.owns.length > 0;
   const links = [
     { to: '/explore', text: t('Explore'), Icon: Library, show: true },
+    { to: '/facts', text: t('Facts'), Icon: Lightbulb, show: true },
     { to: '/types', text: t('Types'), Icon: Boxes, show: true },
     { to: '/dashboard', text: t('Dashboard'), Icon: LayoutDashboard, show: leads },
     { to: '/sources', text: t('Sources'), Icon: Plug, show: admin.includes('connection_admin') },
@@ -148,6 +150,13 @@ const inside = [
     validateSearch: (s: Data) => ({ region: s.region as string | undefined }),
   }),
   createRoute({ getParentRoute: () => shell, path: '/schemas/$id', component: Schema }),
+  createRoute({
+    getParentRoute: () => shell,
+    path: '/facts',
+    component: Facts,
+    validateSearch: (s: Data) => ({ q: s.q as string | undefined }),
+  }),
+  createRoute({ getParentRoute: () => shell, path: '/about/$id', component: Entity }),
   createRoute({ getParentRoute: () => shell, path: '/types', component: Types }),
   createRoute({ getParentRoute: () => shell, path: '/sources', component: Sources }),
   createRoute({ getParentRoute: () => shell, path: '/people', component: People }),

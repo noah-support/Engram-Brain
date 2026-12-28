@@ -11,3 +11,7 @@ One file for each major decision, with its alternatives and its price. A decisio
 | [0005](0005-one-command-install.md) | One install command, setup in the browser |
 | [0006](0006-data-model-additions.md) | Additions to the data model |
 | [0007](0007-tables-split-on-the-id.md) | Large tables are split on their ID |
+| [0008](0008-queue-in-its-own-table.md) | The queue is a table of our own |
+| [0009](0009-message-text-in-the-database.md) | The text of messages is in the database |
+| [0010](0010-one-ai-provider-behind-an-interface.md) | One AI provider, behind a small interface |
+| [0011](0011-what-a-connection-may-open.md) | Private spaces need a link of their own |

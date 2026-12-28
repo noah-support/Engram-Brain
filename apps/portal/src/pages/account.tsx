@@ -6,6 +6,14 @@ import { Avatar, Button, Chip, Drawer, Load, Page, Row, Rows, Section, Select, u
 import { Ask } from './explore.tsx';
 import { adminNames, permissions } from './people.tsx';
 
+const news: Record<string, string> = {
+  to_decide: 'Something waits for your decision',
+  suggestion: 'Someone suggested a change to a text of yours',
+  paused: 'Engram stopped reading, because an admin paused it',
+  secret_found:
+    'Someone posted a password, key or card number. Engram did not keep it, but the app still shows it.',
+};
+
 export function Account() {
   const me = useMe();
   const [ask, setAsk] = useState(false);
@@ -31,6 +39,40 @@ export function Account() {
             <p className="text-sm text-muted">{t('Your name and address come from the company login.')}</p>
           </div>
         </div>
+        <Section
+          title={t('News for you')}
+          action={
+            <Button onClick={() => act.mutate({ path: '/notifications/read' })}>{t('Mark as read')}</Button>
+          }
+        >
+          <Load path="/notifications">
+            {(list) =>
+              list.length ? (
+                <Rows>
+                  {list.slice(0, 10).map((n: Data) => (
+                    <Row
+                      key={n.id}
+                      title={
+                        <span className={`whitespace-normal ${n.read_at ? 'font-normal' : ''}`}>
+                          {t(news[n.kind] ?? n.kind)}
+                        </span>
+                      }
+                      sub={ago(n.created_at)}
+                    >
+                      {/^https:\/\//.test(n.link ?? '') && (
+                        <a href={n.link} target="_blank" rel="noreferrer" className="text-primary underline">
+                          {t('Open in the app')}
+                        </a>
+                      )}
+                    </Row>
+                  ))}
+                </Rows>
+              ) : (
+                <p className="border-y py-4 text-muted">{t('Nothing new.')}</p>
+              )
+            }
+          </Load>
+        </Section>
         <Section title={t('Look')}>
           <Select
             label={t('Colours')}

@@ -5,6 +5,12 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { examples, sign } from '../../connectors/slack/src/examples.ts';
+import slack from '../../connectors/slack/src/index.ts';
+import { Database } from '../../packages/brainstem/src/index.ts';
+import { type Model, Reader, Worker } from '../../packages/orchestrator/src/index.ts';
+import { registry, syncAll } from '../../packages/senses/src/index.ts';
+import { userUrl } from '../support/db.ts';
 import { setupCode, testServer } from '../support/server.ts';
 
 const port = 18099;
@@ -183,7 +189,7 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await bob.getByText('No apps yet').waitFor();
   await bob.getByRole('button', { name: 'Connect an app' }).click();
   await bob.getByLabel('Bot token').fill('xoxb-1');
-  await bob.getByLabel('Signing secret').fill('abc');
+  await bob.getByLabel('Signing secret').fill('abc-abc-abc');
   await look(bob, '13-connect');
   await save(bob);
   await bob.getByText('Waits for a second admin').waitFor();
@@ -193,6 +199,80 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await ann.getByRole('button', { name: 'Approve' }).click();
   await bob.reload();
   await bob.getByText('Works', { exact: true }).waitFor();
+
+  // Link a channel, and read a message from it.
+  const db = new Database(userUrl('engram_orchestrator', s.data.name), { max: 4 });
+  const secret = JSON.stringify({ botToken: 'xoxb-1', signingSecret: 'abc-abc-abc' });
+  const sync = () =>
+    syncAll({ db, keys: s.keys, connectors: registry([slack]), fetcher: examples.app }, (_, e) => {
+      throw e;
+    });
+  await sync();
+  await bob.goto(`${url}/sources`);
+  await bob.getByRole('button', { name: 'Slack', exact: false }).first().click();
+  await bob.getByLabel('Which one').selectOption({ label: 'project-nova' });
+  await bob.getByLabel('Region').selectOption({ label: 'Sales' });
+  await look(bob, '16-link');
+  await save(bob);
+  await bob.getByText('The owner of the region has to agree').waitFor();
+  await cas.goto(`${url}/people`);
+  await cas.getByRole('button', { name: 'Requests (1)' }).click();
+  await cas.getByRole('button', { name: 'Approve' }).click();
+  await cas.getByText('Nothing waits for you.').waitFor();
+  await sync();
+  const text = 'The go-live of Nova is 14 March 2027. password: Winter-Fox-88';
+  const sample = examples.request('message', { now: new Date(), text });
+  const { signingSecret } = JSON.parse(secret);
+  await fetch(`${url}/hooks/slack`, {
+    method: 'POST',
+    headers: sign(sample.body, new Date(), signingSecret),
+    body: sample.body,
+  }).then((r) => expect(r.status).toBe(200));
+  await s.data.owner.query(`update senses.job set run_after = now()`);
+  const model: Model = {
+    version: 'pretend',
+    ask: async (q) => {
+      const quote = 'The go-live of Nova is 14 March 2027';
+      const fact = {
+        quote,
+        content: quote,
+        type: 'Project',
+        name: 'Nova',
+        attribute: 'Go-live date',
+        new_attribute: null,
+        value: '2027-03-14',
+        judges_a_person: false,
+        sure: true,
+      };
+      return q.schema.parse({ facts: q.input.includes(quote) ? [fact] : [] });
+    },
+  };
+  const worker = new Worker({
+    db,
+    reader: new Reader({ db, model }),
+    failed: (_, e) => problems.push(e.message),
+  });
+  await worker.step();
+  await worker.idle();
+  await db.close();
+  await cas.getByRole('link', { name: 'Facts' }).click();
+  await cas.getByLabel(/Search by word/).fill('nova');
+  await cas.getByRole('button', { name: /The go-live of Nova/ }).click();
+  await cas.getByText('Where this comes from').waitFor();
+  expect(await cas.getByRole('link', { name: 'Open in the app' }).getAttribute('href')).toBe(
+    'https://example.slack.com/archives/COPEN/p1798700000000100',
+  );
+  await look(cas, '17-fact');
+  await cas.getByRole('link', { name: 'Everything about Nova' }).click();
+  await cas.getByRole('heading', { name: 'Nova', exact: true }).waitFor();
+  await look(cas, '18-about');
+  await cas.goto(`${url}/account`);
+  await cas.getByText('Someone posted a password').waitFor();
+  await look(cas, '19-news');
+  await eve.goto(`${url}/facts`);
+  await eve.getByText('The go-live of Nova').waitFor();
+  await look(eve, '20-facts-phone');
+
   await bob.goto(`${url}/status`);
   await look(bob, '15-status');
   expect(problems).toEqual([]);

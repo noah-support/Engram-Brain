@@ -1,0 +1,14 @@
+{
+  "name": "@engram/orchestrator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@engram/brainstem": "workspace:^",
+    "zod": "4.6.7"
+  }
+}

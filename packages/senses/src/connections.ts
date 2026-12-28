@@ -38,3 +38,5 @@ export const bind = (
     b.why,
   ]);
 export const unbind = (tx: Tx, id: string) => tx.rows('select senses.unbind_region($1)', [id]);
+/** Puts what failed back in the queue. */
+export const retry = (tx: Tx, id: string) => tx.value('select senses.retry_failed($1)', [id]);
