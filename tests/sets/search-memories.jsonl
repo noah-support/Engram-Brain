@@ -1,0 +1,54 @@
+{"id": "m1", "text": "Jonas knows the Kestrel API."}
+{"id": "m2", "text": "Hugo is an expert in electronic invoicing."}
+{"id": "m3", "text": "Priya is the contact person at Alderbrook."}
+{"id": "m4", "text": "Sanne is the project lead of Nova."}
+{"id": "m5", "text": "Nadia makes the decisions at Marlow."}
+{"id": "m6", "text": "Pieter advises Nadia at Marlow, but does not decide."}
+{"id": "m7", "text": "Camille is the account manager for Marlow."}
+{"id": "m8", "text": "Jan handles the invoices at Finch & Co."}
+{"id": "m9", "text": "Elise leads the onboarding team."}
+{"id": "m10", "text": "Marta approves discounts above 15%."}
+{"id": "m11", "text": "Rowan signs contracts up to €50,000."}
+{"id": "m12", "text": "The board signs contracts above €50,000."}
+{"id": "m13", "text": "The annual plan was dropped because nobody bought it in two years."}
+{"id": "m14", "text": "Kestrel is hosted in Frankfurt."}
+{"id": "m15", "text": "Ostrea is the hosting supplier."}
+{"id": "m16", "text": "Kestrel costs €120 a month since January 2027."}
+{"id": "m17", "text": "Kestrel cost €100 a month in 2024."}
+{"id": "m18", "text": "The latest version of Kestrel is 4.2. It fixes the export bug."}
+{"id": "m19", "text": "Kestrel exports to CSV and Excel, not to PDF."}
+{"id": "m20", "text": "Kestrel no longer supports Internet Explorer."}
+{"id": "m21", "text": "Kestrel is available in French since version 4."}
+{"id": "m22", "text": "Kestrel makes a backup every night at 02:00."}
+{"id": "m23", "text": "The go-live date of Nova is 14 March 2027."}
+{"id": "m24", "text": "Nova is a project for Alderbrook."}
+{"id": "m25", "text": "Nova has a test environment."}
+{"id": "m26", "text": "Ostrea does the security review for Nova."}
+{"id": "m27", "text": "The client wants one contact person for Nova."}
+{"id": "m28", "text": "The contract of Alderbrook runs from 1 February 2027 to 31 January 2028."}
+{"id": "m29", "text": "Alderbrook wants invoices through its portal, with a PO number."}
+{"id": "m30", "text": "Alderbrook asked for the first report before the end of February."}
+{"id": "m31", "text": "Alderbrook would like invoices in British pounds."}
+{"id": "m32", "text": "Alderbrook says that the export saves hours every week."}
+{"id": "m33", "text": "Alderbrook finds Kestrel hard to use on mobile."}
+{"id": "m34", "text": "Alderbrook gets a short update every Monday."}
+{"id": "m35", "text": "The office of Alderbrook is at 12 Harbour Lane, Bristol."}
+{"id": "m36", "text": "The contract of Finch & Co ends on 30 June 2027."}
+{"id": "m37", "text": "The office of Finch & Co is at Kouter 8 in Ghent."}
+{"id": "m38", "text": "Finch & Co is happy to be a reference client."}
+{"id": "m39", "text": "Marlow pays within 30 days."}
+{"id": "m40", "text": "The Marlow deal was lost on price."}
+{"id": "m41", "text": "The Marlow deal was also lost because the implementation takes too long."}
+{"id": "m42", "text": "Marlow wanted to start with 20 users."}
+{"id": "m43", "text": "A credit note is always made in Billit, never in Word."}
+{"id": "m44", "text": "An invoice goes to the project lead before it goes to accounting."}
+{"id": "m45", "text": "Quotes are valid for 30 days."}
+{"id": "m46", "text": "People call the client before they send a quote."}
+{"id": "m47", "text": "Client onboarding starts with a call between the client's admin and our project lead."}
+{"id": "m48", "text": "New clients get a half-day training."}
+{"id": "m49", "text": "Meeting reports are sent within 24 hours."}
+{"id": "m50", "text": "The monthly report is sent on the first Monday."}
+{"id": "m51", "text": "Support is open from 8 to 18 on weekdays."}
+{"id": "m52", "text": "The support team uses Zendesk."}
+{"id": "m53", "text": "The stand-up is at 09:15."}
+{"id": "m54", "text": "Our office is in Ghent."}

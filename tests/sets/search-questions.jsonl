@@ -1,0 +1,60 @@
+{"id": "q01", "question": "Who can help me with the Kestrel API?", "answers": ["m1"]}
+{"id": "q02", "question": "Who knows about e-invoicing?", "answers": ["m2"]}
+{"id": "q03", "question": "Wie is onze contactpersoon bij Alderbrook?", "answers": ["m3"]}
+{"id": "q04", "question": "Who runs the Nova project?", "answers": ["m4"]}
+{"id": "q05", "question": "Who decides at Marlow?", "answers": ["m5"]}
+{"id": "q06", "question": "What is Pieter's role at Marlow?", "answers": ["m6"]}
+{"id": "q07", "question": "Qui gère le client Marlow ?", "answers": ["m7"]}
+{"id": "q08", "question": "Who do I send a Finch invoice question to?", "answers": ["m8"]}
+{"id": "q09", "question": "Who is in charge of onboarding?", "answers": ["m9"]}
+{"id": "q10", "question": "Who may approve a discount of 20%?", "answers": ["m10"]}
+{"id": "q11", "question": "Wie mag een contract van 30.000 euro tekenen?", "answers": ["m11"]}
+{"id": "q12", "question": "Who signs a contract of €80,000?", "answers": ["m12"]}
+{"id": "q13", "question": "Why did we stop the yearly subscription?", "answers": ["m13"]}
+{"id": "q14", "question": "Where is Kestrel hosted?", "answers": ["m14"]}
+{"id": "q15", "question": "Who is our hosting provider?", "answers": ["m15"]}
+{"id": "q16", "question": "How much does Kestrel cost now?", "answers": ["m16"]}
+{"id": "q17", "question": "What did Kestrel cost in 2024?", "answers": ["m17"]}
+{"id": "q18", "question": "Is the export bug solved?", "answers": ["m18"]}
+{"id": "q19", "question": "Can I export to PDF?", "answers": ["m19"]}
+{"id": "q20", "question": "Which browsers are not supported?", "answers": ["m20"]}
+{"id": "q21", "question": "Kestrel est-il disponible en français ?", "answers": ["m21"]}
+{"id": "q22", "question": "When are backups made?", "answers": ["m22"]}
+{"id": "q23", "question": "Wanneer gaat Nova live?", "answers": ["m23"]}
+{"id": "q24", "question": "Which client is Nova for?", "answers": ["m24"]}
+{"id": "q25", "question": "Can I try something in Nova without risk?", "answers": ["m25"]}
+{"id": "q26", "question": "Who checks the security of Nova?", "answers": ["m26"]}
+{"id": "q27", "question": "What does the client expect about communication on Nova?", "answers": ["m27"]}
+{"id": "q28", "question": "Tot wanneer loopt het contract van Alderbrook?", "answers": ["m28"]}
+{"id": "q29", "question": "How do I bill Alderbrook?", "answers": ["m29"]}
+{"id": "q30", "question": "What did Alderbrook ask us to deliver in February?", "answers": ["m30"]}
+{"id": "q31", "question": "Which currency does Alderbrook prefer?", "answers": ["m31"]}
+{"id": "q32", "question": "What does Alderbrook like about our product?", "answers": ["m32"]}
+{"id": "q33", "question": "What complaints does Alderbrook have?", "answers": ["m33"]}
+{"id": "q34", "question": "How often do we update Alderbrook?", "answers": ["m34"]}
+{"id": "q35", "question": "Quelle est l'adresse d'Alderbrook ?", "answers": ["m35"]}
+{"id": "q36", "question": "When does the Finch contract end?", "answers": ["m36"]}
+{"id": "q37", "question": "Where is Finch located?", "answers": ["m37"]}
+{"id": "q38", "question": "Which client can we use as a reference?", "answers": ["m38"]}
+{"id": "q39", "question": "What are the payment terms for Marlow?", "answers": ["m39"]}
+{"id": "q40", "question": "Why did we lose Marlow?", "answers": ["m40", "m41"]}
+{"id": "q41", "question": "How many users did Marlow want?", "answers": ["m42"]}
+{"id": "q42", "question": "Hoe maak ik een creditnota?", "answers": ["m43"]}
+{"id": "q43", "question": "What happens with an invoice before accounting gets it?", "answers": ["m44"]}
+{"id": "q44", "question": "How long is a quote valid?", "answers": ["m45"]}
+{"id": "q45", "question": "What do I do before sending a quote?", "answers": ["m46"]}
+{"id": "q46", "question": "How do we onboard a new client?", "answers": ["m47", "m48"]}
+{"id": "q47", "question": "Do new clients get training?", "answers": ["m48"]}
+{"id": "q48", "question": "Quand faut-il envoyer le compte rendu d'une réunion ?", "answers": ["m49"]}
+{"id": "q49", "question": "When does the monthly report go out?", "answers": ["m50"]}
+{"id": "q50", "question": "When can clients reach support?", "answers": ["m51"]}
+{"id": "q51", "question": "Which tool does support use?", "answers": ["m52"]}
+{"id": "q52", "question": "Hoe laat is de stand-up?", "answers": ["m53"]}
+{"id": "q53", "question": "Where is our office?", "answers": ["m54"]}
+{"id": "q54", "question": "Which deals did we lose because of price?", "answers": ["m40"]}
+{"id": "q55", "question": "Which suppliers work on Nova?", "answers": ["m26"]}
+{"id": "q56", "question": "Who is involved in signing contracts?", "answers": ["m11", "m12"]}
+{"id": "q57", "question": "What do we know about the Kestrel price?", "answers": ["m16", "m17"]}
+{"id": "q58", "question": "Who is the CEO of Finch?", "answers": []}
+{"id": "q59", "question": "What is our holiday policy?", "answers": []}
+{"id": "q60", "question": "How well does Jonas perform?", "answers": []}
