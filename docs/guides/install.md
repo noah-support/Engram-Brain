@@ -45,6 +45,7 @@ Codes go by mail if you fill in a mail server. Without one, you make a code on t
 
 | What | Command |
 | --- | --- |
+| Make three invented people, on an empty installation | `./engram test-people` |
 | Connect or change the mail server | `./engram mail smtp.example.com 587 engram@example.com <user name> < password.txt` |
 | Change who may sign in, or switch to the test sign-in | `./engram test-login example.com guest@elsewhere.com` |
 | Connect the company login, and delete all passwords | `./engram login <address> <client ID> example.com < client-secret.txt` |

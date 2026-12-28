@@ -16,6 +16,7 @@ The setup offers a test sign-in: an email address, a password, and a code of six
 - A code works once, for ten minutes, in the browser that asked for it, with five tries. Ten wrong passwords close an account for 15 minutes. An address gets at most ten codes an hour.
 - Unknown addresses get the same answer as wrong passwords.
 - Without a mail server, whoever runs the server makes a code there with `./engram sign-in-code`.
+- `./engram test-people` makes three invented people, two of them admins. It only works while there is nobody yet, so it can never add an admin to a real installation.
 - Every page says that this is a test installation.
 - Connecting the company login deletes all passwords and signs those people out. Their accounts and rights stay.
 

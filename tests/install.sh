@@ -61,9 +61,10 @@ curl -fsS -H 'content-type: application/json' -H "origin: https://engram.example
 grep -q '^ENGRAM_URL=https://engram.example.com$' "$ENGRAM_DATA/settings.env" || fail "the new address is not saved"
 
 echo "8. The test sign-in, with a code from the server"
-./engram test-login example.com >/dev/null
+password=$(./engram test-people | sed -n "s/^ann@example.com  *//p")
+[ -n "$password" ] || fail "no test people"
 post() { curl -sS -H 'content-type: application/json' -H "origin: https://engram.example.com" -D "$work/headers" -b "${jar:-none=1}" -d "$2" "$ENGRAM_URL$1"; }
-post /auth/password/new '{"email":"ann@example.com","name":"Ann","password":"a-long-test-password"}' | grep -q '"ok":true' || fail "a new account is refused"
+post /auth/password "{\"email\":\"ann@example.com\",\"password\":\"$password\"}" | grep -q '"ok":true' || fail "the password is refused"
 jar=$(sed -nE 's/^set-cookie: ([^;]+);.*/\1/ip' "$work/headers" | tr -d '\r')
 code=$(./engram sign-in-code ann@example.com | tail -1)
 post /auth/password/code "{\"code\":\"$code\"}" | grep -q '"to"' || fail "the code from the server is refused"
