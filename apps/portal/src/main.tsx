@@ -23,7 +23,7 @@ import { Sources } from './pages/sources.tsx';
 import { greeted, Setup, SignIn, Status, Welcome } from './pages/start.tsx';
 import { Types } from './pages/types.tsx';
 import './styles.css';
-import { Avatar, Problem, Toasts } from './ui.tsx';
+import { Avatar, Problem, Toasts, useSend } from './ui.tsx';
 
 const Me = createContext<Data>(null);
 export const useMe = () => useContext(Me);
@@ -53,6 +53,14 @@ function Shell() {
     const look = me.data?.preferences?.look;
     if (look && look !== localStorage.getItem('look')) setLook(look);
   }, [me.data]);
+  // Once every step is done, they never come back, also when a new region has no owner yet.
+  const steps = me.data?.steps;
+  const finished =
+    me.data?.super && !me.data.preferences.welcomed && steps.admin && steps.region && steps.owner;
+  const { mutate: finish } = useSend();
+  useEffect(() => {
+    if (finished) finish({ method: 'PATCH', path: '/me/preferences', body: { welcomed: true } });
+  }, [finished, finish]);
   if (me.error instanceof ApiError && me.error.status === 401) {
     if (!setup.data) return null;
     return (
@@ -70,7 +78,7 @@ function Shell() {
     );
   if (!me.data) return null;
   // The super admin starts with the first steps, until they are done or put off.
-  if (me.data.super && !me.data.preferences.welcomed && !greeted.yet && at === '/explore')
+  if (me.data.super && !me.data.preferences.welcomed && !finished && !greeted.yet && at === '/explore')
     return <Navigate to="/welcome" />;
   const admin: string[] = me.data.admin;
   const leads = admin.length > 0 || me.data.owns.length > 0;

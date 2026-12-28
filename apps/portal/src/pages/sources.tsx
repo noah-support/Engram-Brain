@@ -1,6 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, Clock, Pause, Plug, Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { ago, type Data, number, t } from '../api.ts';
+import { ago, type Data, get, number, t } from '../api.ts';
 import { useMe } from '../main.tsx';
 import {
   Button,
@@ -16,6 +17,7 @@ import {
   Rows,
   Section,
   Select,
+  Sure,
   useSay,
   useSend,
 } from '../ui.tsx';
@@ -118,6 +120,7 @@ export function Sources() {
 const providers: [string, string, string][] = [
   ['anthropic', 'Anthropic', ''],
   ['openai', 'OpenAI', ''],
+  ['openrouter', 'OpenRouter', ''],
   ['xai', 'xAI', ''],
   ['groq', 'Groq', ''],
   ['own', 'Your own server', 'Such as http://10.0.0.5:8000/v1, for vLLM, Ollama and others'],
@@ -132,6 +135,8 @@ const works: [string, string, string][] = [
 function Ai() {
   const [provider, setProvider] = useState<string | null>(null);
   const [work, setWork] = useState<string | null>(null);
+  const asked: Data[] = useQuery(get('/approvals')).data ?? [];
+  const waitsFor = (key: string) => asked.some((a) => a.status === 'open' && a.payload?.key === key);
   const nameOf = (id?: string) => providers.find(([p]) => p === id)?.[1] ?? '';
   return (
     <Section title={t('AI models')}>
@@ -160,7 +165,9 @@ function Ai() {
                     title={t(title)}
                     sub={`${t(nameOf(value(`ai.work.${w}`)?.provider))}: ${value(`ai.work.${w}`)?.model}`}
                     onClick={() => setWork(w)}
-                  />
+                  >
+                    {waitsFor(`ai.work.${w}`) && <Chip tone="warn">{t('Waits for approval')}</Chip>}
+                  </Row>
                 ))}
               </Rows>
               <h3 className="mt-8 mb-2">{t('Providers')}</h3>
@@ -172,6 +179,7 @@ function Ai() {
                     sub={value(`ai.provider.${p}`)?.url ?? ''}
                     onClick={() => setProvider(p)}
                   >
+                    {waitsFor(`ai.provider.${p}`) && <Chip tone="warn">{t('Waits for approval')}</Chip>}
                     {connected(p) ? (
                       <Chip tone="good">
                         <CircleCheck size={16} aria-hidden />
@@ -188,7 +196,7 @@ function Ai() {
                 open={!!provider}
                 onClose={() => setProvider(null)}
               >
-                {provider && <ProviderForm id={provider} done={() => setProvider(null)} />}
+                {provider && <Provider key={provider} id={provider} done={() => setProvider(null)} />}
               </Drawer>
               <Drawer
                 title={t(works.find(([w]) => w === work)?.[1] ?? '')}
@@ -220,6 +228,66 @@ const useSaved = (done: () => void) => {
   });
 };
 
+/** A connected provider only shows what is there. A new key starts the same steps again. */
+function Provider({ id, done }: { id: string; done: () => void }) {
+  const say = useSay();
+  const [again, setAgain] = useState(false);
+  if (again) return <ProviderForm id={id} done={done} />;
+  return (
+    <Load path={`/admin/ai/providers/${id}`}>
+      {(p) =>
+        !p.connected ? (
+          <ProviderForm id={id} done={done} />
+        ) : (
+          <div className="grid gap-6">
+            <Chip tone="good">
+              <CircleCheck size={16} aria-hidden />
+              {t('Connected')}
+            </Chip>
+            <dl className="grid gap-4">
+              {(
+                [
+                  [t('Address'), p.url],
+                  [t('API key'), p.key],
+                  [t('Why the company needs this'), p.reason],
+                  [
+                    t('Connected by'),
+                    p.changed_by && `${p.changed_by}, ${new Date(p.changed_at).toLocaleString()}`,
+                  ],
+                ] as [string, string | undefined][]
+              )
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-sm text-muted">{k}</dt>
+                    <dd className="break-words">{v}</dd>
+                  </div>
+                ))}
+            </dl>
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => setAgain(true)}>{t('Connect again')}</Button>
+              <Sure
+                title={t('Disconnect this provider?')}
+                text={t(
+                  'Engram deletes the key. Messages wait until every kind of work has a connected provider again. Facts stay.',
+                )}
+                yes={t('Disconnect')}
+                path={`/admin/ai/providers/${id}`}
+                done={() => {
+                  say(t('Disconnected'));
+                  done();
+                }}
+              >
+                <Button look="bad">{t('Disconnect')}</Button>
+              </Sure>
+            </div>
+          </div>
+        )
+      }
+    </Load>
+  );
+}
+
 function ProviderForm({ id, done }: { id: string; done: () => void }) {
   const [, , hint] = providers.find(([p]) => p === id)!;
   const [f, setF] = useState({ key: '', url: '', why: '' });
@@ -235,6 +303,13 @@ function ProviderForm({ id, done }: { id: string; done: () => void }) {
         })
       }
     >
+      {id === 'openrouter' && (
+        <p className="text-muted">
+          {t(
+            'OpenRouter passes text on to other companies that run the models. Engram only allows those that do not keep it.',
+          )}
+        </p>
+      )}
       {hint && (
         <Input label={t('Address')} hint={t(hint)} value={f.url} onChange={(url) => setF({ ...f, url })} />
       )}
@@ -306,13 +381,19 @@ function WorkForm({
       />
       <Input
         label={t('Model')}
-        hint={t('The exact name that the provider uses')}
+        hint={
+          f.provider === 'openrouter'
+            ? t('The exact name at OpenRouter, such as anthropic/claude-haiku-5.5')
+            : t('The exact name that the provider uses')
+        }
         value={f.model}
         onChange={(model) => setF({ ...f, model })}
       />
       <Input
         label={t('Price of a million input tokens, in dollars')}
-        hint={t('For the monthly limit. Fill in 0 for your own server.')}
+        hint={t(
+          'For the monthly limit. Leave both prices empty for Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 at Anthropic. Fill in 0 for your own server.',
+        )}
         value={f.input}
         onChange={(input) => setF({ ...f, input })}
       />
@@ -465,12 +546,16 @@ function Detail({ c }: { c: Data }) {
                     sub={t(parts.find((p) => p[0] === b.part)![1])}
                   >
                     <span>{b.region}</span>
-                    <Button
-                      look="bad"
-                      onClick={() => act.mutate({ method: 'DELETE', path: `/admin/bindings/${b.id}` })}
+                    <Sure
+                      title={t('Remove this link?')}
+                      text={t(
+                        'Engram stops reading this part, and deletes the facts that only came from here.',
+                      )}
+                      yes={t('Remove link')}
+                      path={`/admin/bindings/${b.id}`}
                     >
-                      {t('Remove')}
-                    </Button>
+                      <Button look="bad">{t('Remove')}</Button>
+                    </Sure>
                   </Row>
                 ))}
               </Rows>

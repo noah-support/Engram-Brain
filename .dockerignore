@@ -3,6 +3,9 @@
 .git
 plan
 data
-tests
+tests/*
+!tests/sets
+tests/sets/*
+!tests/sets/reading.jsonl
 docs
 **/.env*

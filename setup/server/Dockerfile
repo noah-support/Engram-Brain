@@ -16,6 +16,8 @@ WORKDIR /engram
 RUN npm install -g pnpm@8.15.7
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server apps/server
+# Invented messages, for the command that practises with them.
+COPY tests/sets/reading.jsonl tests/sets/
 COPY packages packages
 COPY connectors connectors
 RUN pnpm install --frozen-lockfile --prod --filter '@engram/server...'

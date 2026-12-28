@@ -40,7 +40,7 @@ export interface Model {
   version: string;
 }
 
-export const providers = ['anthropic', 'openai', 'xai', 'groq', 'own', 'other'] as const;
+export const providers = ['anthropic', 'openai', 'openrouter', 'xai', 'groq', 'own', 'other'] as const;
 export type Provider = (typeof providers)[number];
 
 /** "own" is a server of the company, "other" any provider that speaks the same language as OpenAI. */
@@ -90,6 +90,14 @@ function connect(s: WorkSettings, access: Access, fetcher: typeof fetch): Langua
       return createXai({ apiKey, fetch })(s.model);
     case 'groq':
       return createGroq({ apiKey, fetch })(s.model);
+    case 'openrouter':
+      return createOpenAICompatible({
+        name: 'openrouter',
+        baseURL: 'https://openrouter.ai/api/v1',
+        apiKey,
+        supportsStructuredOutputs: true,
+        fetch: async (url, init) => showError(await fetch(url, init)),
+      })(s.model);
     default:
       if (!access.url) throw new Error('This provider has no address');
       return createOpenAICompatible({
@@ -102,12 +110,28 @@ function connect(s: WorkSettings, access: Access, fetcher: typeof fetch): Langua
   }
 }
 
+/** OpenRouter can report a failure with status 200. Without this, a message would seem to hold no facts. */
+async function showError(response: Response): Promise<Response> {
+  if (!response.ok) return response;
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: Failure; choices?: { error?: Failure }[] } | null;
+  const error = body?.error ?? body?.choices?.[0]?.error;
+  if (!error) return response;
+  const code = Number(error.code);
+  return Response.json({ error }, { status: code >= 400 && code < 600 ? code : 502 });
+}
+type Failure = { code?: number | string; message?: string };
+
 export function models(options: {
   work: Record<Work, WorkSettings>;
   access: Partial<Record<Provider, Access>>;
   fetcher?: typeof fetch;
   /** How often to try again when the provider is busy. */
   retries?: number;
+  /** Adds the words of the provider to an error. Only for a question without company data. */
+  explain?: boolean;
 }): Model {
   const { work, access } = options;
   const id = (w: Work) => `${work[w].provider}:${work[w].model}`;
@@ -153,6 +177,8 @@ export function models(options: {
             // OpenAI and xAI keep questions and answers unless you say no.
             openai: { store: false },
             xai: { store: false },
+            // OpenRouter passes text on to others: only to those that do not keep it, and that can answer in our form.
+            openrouter: { provider: { data_collection: 'deny', require_parameters: true } },
           },
           onStepEnd({ usage }) {
             const [input, cached, written, output] = priceOf(s);
@@ -180,7 +206,8 @@ export function models(options: {
           call.outcome = 'invalid';
           return null;
         }
-        throw plain(error);
+        const safe = plain(error);
+        throw options.explain ? Object.assign(safe, { reason: reasonOf(error, access[s.provider]) }) : safe;
       } finally {
         call.ms = Math.round(performance.now() - start);
         report(call);
@@ -197,6 +224,23 @@ function plain(error: unknown) {
     new Error(status ? `The AI provider answered ${status}` : 'The AI provider cannot be reached'),
     { name: 'ProviderError', status },
   );
+}
+
+/** What the provider said, without anything that looks like a key. */
+function reasonOf(error: unknown, access?: Access): string | undefined {
+  const e = error as { responseBody?: string; lastError?: { responseBody?: string } };
+  let message: unknown;
+  try {
+    const body = JSON.parse(e.responseBody ?? e.lastError?.responseBody ?? '');
+    message = body.error?.message ?? body.message ?? body.error;
+  } catch {}
+  if (typeof message !== 'string') return undefined;
+  if (access?.apiKey) message = message.replaceAll(access.apiKey, '…');
+  return (message as string)
+    .replace(/\b(sk|gsk|xai|key)[-_][\w*.-]{4,}/gi, '…')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
 }
 
 /** Makes the model from the settings. Null when a provider that is needed has no key or address yet. */
@@ -234,6 +278,7 @@ export async function tryModel(s: WorkSettings, access: Access, fetcher?: typeof
     access: { [s.provider]: access },
     fetcher,
     retries: 0,
+    explain: true,
   });
   const answer = await model.ask(
     {

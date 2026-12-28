@@ -107,6 +107,7 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await pick(ann, 'Someone who has signed in before', 'bob');
   await ann.getByRole('button', { name: 'Save' }).first().click();
   await ann.getByRole('listitem').filter({ hasText: 'Bob Example' }).waitFor();
+  await ann.getByText('Done', { exact: true }).waitFor();
   await ann.getByLabel('Name of the region').fill('Sales');
   await save(ann);
   await ann.getByText('No owner yet').waitFor();
@@ -118,6 +119,33 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await look(ann, '05-region');
   await save2(ann);
   await ann.getByText('Done', { exact: true }).waitFor();
+  // All steps are done, so they do not come back.
+  await ann.goto(`${url}/explore`);
+  await ann.waitForLoadState('networkidle');
+  expect(ann.url()).toBe(`${url}/explore`);
+  await ann.goto(`${url}/welcome`);
+  await ann.getByRole('heading', { name: /all steps are done/ }).waitFor();
+  await look(ann, '25-steps-done');
+  // Ending a role asks first, and a role is added to the person who is already in the list.
+  await ann.goto(`${url}/people?tab=admins`);
+  await ann.getByRole('button', { name: 'End Connection admin for Bob Example' }).click();
+  await look(ann, '26-sure');
+  await ann.getByRole('button', { name: 'Cancel' }).click();
+  await ann.getByRole('button', { name: 'End Connection admin for Bob Example' }).click();
+  await ann.getByRole('button', { name: 'End role' }).click();
+  await expect.poll(() => ann.getByRole('button', { name: /^End Connection admin/ }).count()).toBe(0);
+  await ann.getByRole('button', { name: 'Name an admin' }).click();
+  await ann.getByRole('textbox', { name: 'Person' }).click();
+  await ann.getByRole('button', { name: /cas@example/ }).waitFor();
+  expect(await ann.getByRole('button', { name: /bob@example/ }).count()).toBe(0);
+  await ann.keyboard.press('Escape');
+  await ann.getByRole('button', { name: 'Add a role for Bob Example' }).click();
+  expect(await ann.getByRole('checkbox', { name: /System admin/ }).isChecked()).toBe(true);
+  expect(await ann.getByRole('checkbox', { name: /System admin/ }).isDisabled()).toBe(true);
+  await ann.getByRole('checkbox', { name: /Connection admin/ }).check();
+  await look(ann, '27-roles');
+  await save(ann);
+  await ann.getByRole('button', { name: 'End Connection admin for Bob Example' }).waitFor();
 
   // Bob is an ordinary admin: he cannot make himself owner, sees that it waits, and Ann decides on each request apart.
   await ann.keyboard.press('Escape');
@@ -131,6 +159,7 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
     await bob.getByLabel('Stand-in (optional)').fill('bob');
     await bob.getByText('Nobody with this name').waitFor();
     await bob.getByLabel('Stand-in (optional)').fill('');
+    await bob.getByText('Someone other than the owner.').click();
     await save2(bob);
     await bob.getByText('Not done yet').waitFor();
     await bob.getByText('Bob Example as owner').waitFor();
@@ -247,6 +276,11 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await bob.reload();
   await bob.getByText('Connected', { exact: true }).waitFor();
   await look(bob, '22-ai-models');
+  await bob.getByRole('button', { name: /^OpenAI/ }).click();
+  await bob.getByText('Connected by').waitFor();
+  expect(await bob.getByLabel('API key').count()).toBe(0);
+  await look(bob, '28-ai-connected');
+  await bob.keyboard.press('Escape');
   await bob.getByRole('button', { name: /^Read messages/ }).click();
   await bob.getByLabel('Model', { exact: true }).fill('some-model');
   await look(bob, '23-ai-work');

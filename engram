@@ -98,6 +98,7 @@ case "${1:-help}" in
   login) need_install; shift; manage login "$@" ;;
   test-login) need_install; shift; manage test-login "$@" ;;
   test-people) need_install; shift; manage test-people "$@" ;;
+  practice) need_install; shift; manage practice "$@" ;;
   super-admin) need_install; shift; manage super-admin "$@" ;;
   wipe)
     need_install
@@ -165,6 +166,7 @@ case "${1:-help}" in
       "  login         Connect another company login, when nobody can sign in any more" \
       "  test-login    Only for testing: sign in with a password and a code" \
       "  test-people   Only for testing: make three invented people, Ann, Bob and Eve" \
+      "  practice      Only for testing: send invented messages, without Slack" \
       "  wipe          Only for testing: delete everything and start empty" \
       "  super-admin   Make someone a super admin, when the last one has left" \
       "  mail          The mail server that sends codes and news" \

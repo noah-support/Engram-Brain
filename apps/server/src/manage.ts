@@ -12,8 +12,9 @@ import {
   newSignInCode,
   storePassword,
 } from '@engram/barrier';
-import { databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
+import { Database, databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
 import pg from 'pg';
+import { practice } from './practice.ts';
 
 const config = loadConfig();
 const owner = config.databaseUrl('engram_owner');
@@ -202,6 +203,15 @@ switch (command) {
     console.log(`Make the code for each sign-in with: ./engram sign-in-code ${people[0]!.email}`);
     break;
   }
+  case 'practice': {
+    const db = new Database(owner, { max: 2 });
+    try {
+      process.exitCode = (await practice(db, args, console.log)) ? 0 : 2;
+    } finally {
+      await db.close();
+    }
+    break;
+  }
   case 'super-admin': {
     // For when the super admin has left, or was blocked.
     const [made] = await sql(
@@ -295,7 +305,7 @@ switch (command) {
   }
   default:
     console.error(
-      'Use: migrate | setup-code | login | test-login | test-people | super-admin | may-wipe | mail | sign-in-code | directory | counts',
+      'Use: migrate | setup-code | login | test-login | test-people | practice | super-admin | may-wipe | mail | sign-in-code | directory | counts',
     );
     process.exit(2);
 }

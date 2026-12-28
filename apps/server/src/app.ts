@@ -408,6 +408,11 @@ export function createApp(p: Parts) {
     c.json(
       await as(c, async (tx) => ({
         ...(await access.me(tx)),
+        // The first steps, for the welcome page of the super admin.
+        steps: await tx.one(
+          `select (select count(*) > 1 from barrier.admins()) as admin, count(*) > 0 as region,
+             count(*) > 0 and count(*) = count(owner_accepted_at) as owner from cortex.region`,
+        ),
         strong: await access.isStrong(tx),
         to_decide: await access.countToDecide(tx),
         unread: await recall.countUnread(tx),
@@ -583,6 +588,13 @@ export function createApp(p: Parts) {
       .object({ search: z.string().max(100).default(''), after: id.optional() })
       .parse(c.req.query());
     return c.json(await as(c, (tx) => access.people(tx, q.search, q.after ?? null)));
+  });
+  app.get('/api/people/likely', async (c) => {
+    const q = z
+      .object({ search: z.string().max(100).default(''), except: z.string().max(4000).default('') })
+      .parse(c.req.query());
+    const except = z.array(id).parse(q.except.split(',').filter(Boolean));
+    return c.json(await as(c, (tx) => access.likelyPeople(tx, q.search, except)));
   });
   app.get('/api/groups', async (c) => c.json(await as(c, access.groups)));
   app.get('/api/admins', async (c) => c.json(await as(c, access.admins)));
@@ -763,14 +775,41 @@ export function createApp(p: Parts) {
     // Over the internet, text only travels encrypted. A server of the company may be on its own network.
     if (provider === 'other' && !input.url?.startsWith('https://'))
       return c.json({ error: 'The address must start with https://' }, 400);
+    const old = (await as(c, aiSettings))[`ai.provider.${provider}`]?.secretRef;
     const secretRef = input.key ? await p.keys.put(input.key) : undefined;
     try {
       const value = { secretRef, url: input.url?.replace(/\/+$/, '') };
-      return c.json({ result: await change(c, `ai.provider.${provider}`, value, input.why) });
+      const result = await change(c, `ai.provider.${provider}`, value, input.why);
+      if (old && result === 'done') await p.keys.remove(old);
+      return c.json({ result });
     } catch (error) {
       if (secretRef) await p.keys.remove(secretRef);
       throw error;
     }
+  });
+  /** What an admin may see of a connected provider: enough of the key to recognise it, and never the whole. */
+  admin.get('/ai/providers/:provider', async (c) => {
+    const provider = z.enum(providers).parse(c.req.param('provider'));
+    if (!(await systemAdmin(c))) return c.json({ error: 'You may not do this' }, 403);
+    const setting = `ai.provider.${provider}`;
+    const now = (await as(c, aiSettings))[setting];
+    if (!now) return c.json({ connected: false });
+    const key = now.secretRef ? await p.keys.get(now.secretRef).catch(() => '') : '';
+    const story = await as(c, (tx) => tx.one('select * from brainstem.setting_story($1)', [setting]));
+    return c.json({
+      connected: true,
+      url: now.url,
+      key: key.length >= 20 ? `${key.slice(0, 6)}…${key.slice(-4)}` : key && '…',
+      ...story,
+    });
+  });
+  admin.delete('/ai/providers/:provider', async (c) => {
+    const provider = z.enum(providers).parse(c.req.param('provider'));
+    const setting = `ai.provider.${provider}`;
+    const old = (await as(c, aiSettings))[setting]?.secretRef;
+    const result = await change(c, setting, null, undefined);
+    if (old) await p.keys.remove(old);
+    return c.json({ result });
   });
   admin.post('/ai/work/:work', async (c) => {
     const work = z.enum(works).parse(c.req.param('work'));
@@ -785,11 +824,9 @@ export function createApp(p: Parts) {
     try {
       fits = await tryModel(value, access, p.fetcher);
     } catch (error) {
-      const status = (error as { status?: number }).status;
-      return c.json(
-        { error: status ? `The provider refused this model (${status})` : 'The provider cannot be reached' },
-        400,
-      );
+      const { status, reason } = error as { status?: number; reason?: string };
+      const refused = `The provider refused this model (${status})${reason ? `. It says: ${reason}` : ''}`;
+      return c.json({ error: status ? refused : 'The provider cannot be reached' }, 400);
     }
     if (!fits) return c.json({ error: 'This model does not answer in the form that Engram needs' }, 400);
     return c.json({ result: await change(c, `ai.work.${work}`, value, reason) });

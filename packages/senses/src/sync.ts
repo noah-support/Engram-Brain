@@ -138,7 +138,7 @@ export async function syncAll(p: SyncParts, failed: (connection: string, error: 
     tx.rows(
       `select * from (select c.*, (synced_at is null or synced_at < now() - interval '1 hour'
            or (sync_wanted and synced_at < now() - interval '2 minutes')) as due from senses.connection c) x
-       where status in ('active', 'failing') and (retry_at is null or retry_at < now())
+       where status in ('active', 'failing') and mode <> 'practice' and (retry_at is null or retry_at < now())
          and (due or exists (select from senses.connection_space s where s.connection_id = x.id and s.catch_up_from is not null))`,
     ),
   );
