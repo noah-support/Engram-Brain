@@ -1,6 +1,6 @@
 // Commands for the person who runs the server. Used by the "engram" command of the installation.
 import { randomInt } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { text as input } from 'node:stream/consumers';
 import { discover, hash, LoginSettings } from '@engram/barrier';
 import { databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
 import pg from 'pg';
@@ -52,7 +52,7 @@ switch (command) {
   case 'directory': {
     // Reads the key from standard input, so that it never ends up in the history of the shell.
     const [kind, ...rest] = args;
-    const key = kind === 'scim' || kind === 'off' ? '' : (await readFile('/dev/stdin', 'utf8')).trim();
+    const key = kind === 'scim' || kind === 'off' ? '' : (await input(process.stdin)).trim();
     const keys = new FileKeyStore(config.keyFolder, config.secret('master_key'));
     const value =
       kind === 'off'
@@ -81,7 +81,7 @@ switch (command) {
   case 'login': {
     // For when the company login changed and nobody can sign in. The rights of people stay as they are.
     const [issuer, clientId, ...domains] = args;
-    const secret = (await readFile('/dev/stdin', 'utf8')).trim();
+    const secret = (await input(process.stdin)).trim();
     if (!issuer || !clientId || !domains.length || !secret) {
       console.error('Use: login <address> <client id> <email domain...> < client-secret.txt');
       process.exit(2);
