@@ -1,10 +1,12 @@
 import { syncDirectory } from '@engram/barrier';
 import { Database, loadConfig, version } from '@engram/brainstem';
-import { directoryFrom, openParts } from './parts.ts';
+import { claude, Reader, Worker } from '@engram/orchestrator';
+import { closeUnchecked, syncAll } from '@engram/senses';
+import { connectors, directoryFrom, openParts } from './parts.ts';
 
 const config = loadConfig();
-const { log, keys, directoryDb, db: webDb } = openParts(config);
-await webDb.close();
+const { log, keys, directoryDb, db: webDb, intakeDb } = openParts(config);
+await Promise.all([webDb.close(), intakeDb.close()]);
 const db = new Database(config.databaseUrl('engram_orchestrator'), { max: 10, timeoutMs: 120_000 });
 
 let stopping = false;
@@ -56,6 +58,56 @@ every(300, 'directory', async () => {
   const directory = await directoryFrom(settings, keys);
   if (directory) log.info({ job: 'directory', ...(await syncDirectory(directoryDb, directory)) });
 });
+
+// Connected apps
+const parts = { db, keys, connectors };
+every(10, 'apps', () =>
+  syncAll(parts, (connection, error) => log.warn({ job: 'apps', connection, problem: error.name })),
+);
+every(3600, 'unchecked access', async () => {
+  const closed = await closeUnchecked(db);
+  if (closed) log.warn({ job: 'unchecked access', closed });
+});
+every(86_400, 'daily for sources', () => db.as({}, (tx) => tx.rows('select senses.daily()')));
+
+// Reading with AI. Without a key, messages wait in the queue.
+let reading: { settings: string; worker: Worker } | null = null;
+every(30, 'AI settings', async () => {
+  const rows = await db.as({}, (tx) =>
+    tx.rows(
+      `select key, value from brainstem.setting where key in ('ai.key', 'ai.main_model', 'ai.small_model')`,
+    ),
+  );
+  const now = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const settings = JSON.stringify(now);
+  if (settings === reading?.settings) return;
+  reading = null;
+  if (!now['ai.key']?.secretRef) return;
+  const name = (model: string) => {
+    if (!model.startsWith('anthropic:')) throw new Error('Unknown AI provider');
+    return model.slice('anthropic:'.length);
+  };
+  const model = claude({
+    apiKey: await keys.get(now['ai.key'].secretRef),
+    small: name(now['ai.small_model']),
+    main: name(now['ai.main_model']),
+  });
+  reading = {
+    settings,
+    worker: new Worker({
+      db,
+      reader: new Reader({ db, model }),
+      failed: (stimulus, error) =>
+        log.warn({
+          job: 'read',
+          stimulus,
+          problem: error.name,
+          status: (error as { status?: number }).status,
+        }),
+    }),
+  };
+});
+every(1, 'read', async () => reading?.worker.step());
 log.info('worker ready');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
@@ -64,7 +116,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const)
     stopping = true;
     for (const t of timers) clearTimeout(t);
     setTimeout(() => process.exit(1), 25_000).unref();
-    await Promise.all(running);
+    await Promise.all([...running, reading?.worker.idle()]);
     await Promise.all([db.close(), directoryDb.close()]);
     process.exit(0);
   });

@@ -1,7 +1,12 @@
 import { access, readFile } from 'node:fs/promises';
 import { type Directory, googleDirectory, Login, microsoftDirectory } from '@engram/barrier';
 import { type Config, createLog, Database, FileKeyStore, type KeyStore } from '@engram/brainstem';
+import slack from '@engram/connector-slack';
+import { registry } from '@engram/senses';
 import { z } from 'zod';
+
+/** The apps that can be connected. */
+export const connectors = registry([slack]);
 
 const DirectorySettings = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('google'), actAs: z.email(), secretRef: z.string() }),
@@ -34,6 +39,8 @@ export function openParts(config: Config) {
     keys,
     db,
     directoryDb,
+    /** Connects as the database user that can only hand in what an app sends. */
+    intakeDb: new Database(config.databaseUrl('engram_intake')),
     url: config.url,
     login: new Login({ db, keys, url: config.url, masterKey }),
   };

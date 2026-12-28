@@ -125,7 +125,15 @@ describe('the admin part', () => {
     for (const [path, body] of [
       ['/admin/admins', { person: (await bob.get('/me')).id, kinds: ['access_admin'] }],
       ['/admin/pause', { stop: true }],
-      ['/admin/connections', { system: 'slack', name: 'Slack', mode: 'push', secret: 'x' }],
+      [
+        '/admin/connections',
+        {
+          system: 'slack',
+          name: 'Slack',
+          mode: 'push',
+          secret: JSON.stringify({ botToken: 'xoxb-1', signingSecret: '12345678' }),
+        },
+      ],
       ['/regions', { name: 'Mine' }],
     ] as const)
       expect((await bob.api('POST', path, body)).status, path).toBe(403);

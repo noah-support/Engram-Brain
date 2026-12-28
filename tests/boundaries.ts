@@ -7,7 +7,9 @@ const allowed: Record<string, string[]> = {
   barrier: ['brainstem'],
   'association-cortex': ['brainstem'],
   hippocampus: ['brainstem'],
-  senses: ['brainstem'],
+  senses: ['brainstem', 'connector-kit'],
+  orchestrator: ['brainstem'],
+  'connector-kit': [],
   recall: ['brainstem'],
 };
 const problems: string[] = [];

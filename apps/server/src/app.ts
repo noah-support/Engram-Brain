@@ -10,9 +10,10 @@ import {
   version,
   type Who,
 } from '@engram/brainstem';
+import { Refused } from '@engram/connector-kit';
 import * as hippocampus from '@engram/hippocampus';
 import * as recall from '@engram/recall';
-import { connections } from '@engram/senses';
+import { connections, type Thalamus } from '@engram/senses';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -31,6 +32,7 @@ export interface Parts {
   url: string;
   scimToken?: string;
   directory?: Directory;
+  thalamus: Thalamus;
 }
 type Env = { Variables: { who: Required<{ principalId: string; sessionId: string }>; requestId: string } };
 type C = Context<Env>;
@@ -185,6 +187,28 @@ export function createApp(p: Parts) {
     });
   });
 
+  ///////////////////////////////////////////////////////////////////////////// what apps send
+
+  // Only saves. Reading happens later, so that the app gets its answer at once.
+  app.post('/hooks/:system{[a-z0-9-]+}', async (c) => {
+    const body = await c.req.text();
+    try {
+      const reply = await p.thalamus.receive(c.req.param('system'), {
+        headers: c.req.raw.headers,
+        body,
+        now: new Date(),
+      });
+      return c.text(reply);
+    } catch (error) {
+      if (error instanceof Refused) return c.text('Not allowed', 401);
+      if (error instanceof z.ZodError || error instanceof SyntaxError) {
+        p.log.warn({ request: c.get('requestId'), problem: 'an app sent something unknown' });
+        return c.text('Not understood', 400);
+      }
+      throw error;
+    }
+  });
+
   ///////////////////////////////////////////////////////////////////////////// signing in
 
   /** Behind the proxy of the installation, which sets this header itself. */
@@ -193,7 +217,7 @@ export function createApp(p: Parts) {
   const setupLimit = rateLimit(10, 60_000);
   /** A request that changes something must come from our own pages. */
   app.use(async (c, next) => {
-    if (['GET', 'HEAD'].includes(c.req.method) || c.req.path.startsWith('/scim/')) return next();
+    if (['GET', 'HEAD'].includes(c.req.method) || /^\/(scim|hooks)\//.test(c.req.path)) return next();
     if (c.req.header('origin') !== p.url)
       return c.json({ error: 'This request comes from another site' }, 403);
     if (!c.req.header('content-type')?.startsWith('application/json'))
@@ -495,6 +519,38 @@ export function createApp(p: Parts) {
     await as(c, (tx) => hippocampus.saveAttribute(tx, param(c), input));
     return c.json({ ok: true });
   });
+  // What Engram learned
+  app.get('/api/memories', async (c) => {
+    const q = z
+      .object({ search: z.string().max(200).default(''), entity: id.optional() })
+      .parse(c.req.query());
+    return c.json(await as(c, (tx) => recall.search(tx, q.search, q.entity ?? null)));
+  });
+  app.get('/api/memories/:id', async (c) => {
+    const found = await as(c, async (tx) => {
+      const m = await recall.memory(tx, param(c));
+      if (m) await access.recordRead(tx, 'memory', m.id);
+      return m;
+    });
+    return found ? c.json(found) : missing(c);
+  });
+  app.post('/api/memories/:id/move', async (c) => {
+    const input = await read(c, z.object({ to: z.string().trim().min(1).max(160) }));
+    return c.json({ id: await as(c, (tx) => hippocampus.moveMemory(tx, param(c), input.to)) });
+  });
+  app.get('/api/entities/:id', async (c) => {
+    const found = await as(c, (tx) => recall.entity(tx, param(c)));
+    return found ? c.json(found) : missing(c);
+  });
+  app.post('/api/entities/:id/merge', async (c) => {
+    const input = await read(c, z.object({ into: id }));
+    await as(c, (tx) => hippocampus.merge(tx, param(c), input.into));
+    return c.json({ ok: true });
+  });
+  app.post('/api/entities/:id/split', async (c) => {
+    await as(c, (tx) => hippocampus.split(tx, param(c)));
+    return c.json({ ok: true });
+  });
   app.get('/api/dashboard', async (c) =>
     c.json(await as(c, (tx) => recall.dashboard(tx, id.nullable().parse(c.req.query('region') || null)))),
   );
@@ -516,6 +572,16 @@ export function createApp(p: Parts) {
     await as(c, (tx) => access.endAdmin(tx, param(c), c.req.param('kind')));
     return c.json({ ok: true });
   });
+  /** What an admin needs before connecting an app. */
+  admin.get('/apps/:system', (c) => {
+    const app = p.thalamus.connector(c.req.param('system'));
+    if (!app) return missing(c);
+    return c.json({
+      name: app.name,
+      events: `${p.url}/hooks/${app.system}`,
+      manifest: app.manifest?.(p.url),
+    });
+  });
   admin.get('/connections', async (c) => c.json(await as(c, connections.list)));
   admin.get('/connections/:id', async (c) =>
     c.json(
@@ -536,9 +602,38 @@ export function createApp(p: Parts) {
         why,
       }),
     );
+    const app = p.thalamus.connector(input.system);
+    if (!app) return c.json({ error: 'Engram has no connector for this app yet' }, 400);
+    let secret: unknown;
+    try {
+      secret = JSON.parse(input.secret);
+    } catch {}
+    // Also checks the form of the keys, so that a mistake shows now and not after the approval.
+    app.secret.parse(secret);
     const secretRef = await p.keys.put(input.secret);
     try {
       return c.json({ id: await as(c, (tx) => connections.add(tx, { ...input, secretRef })) }, 201);
+    } catch (error) {
+      await p.keys.remove(secretRef);
+      throw error;
+    }
+  });
+  admin.post('/connections/:id/retry', async (c) =>
+    c.json({ again: await as(c, (tx) => connections.retry(tx, param(c))) }),
+  );
+  admin.post('/ai-key', async (c) => {
+    const input = await read(c, z.object({ key: z.string().trim().min(10).max(500), why }));
+    const secretRef = await p.keys.put(input.key);
+    try {
+      return c.json({
+        result: await as(c, (tx) =>
+          tx.value('select brainstem.change_setting($1, $2, $3)', [
+            'ai.key',
+            JSON.stringify({ secretRef }),
+            input.why,
+          ]),
+        ),
+      });
     } catch (error) {
       await p.keys.remove(secretRef);
       throw error;
@@ -582,7 +677,8 @@ export function createApp(p: Parts) {
   admin.put('/settings/:key', async (c) => {
     const input = await read(c, z.object({ value: z.json(), why }));
     const key = c.req.param('key');
-    if (key === 'login' || key === 'directory') return c.json({ error: 'Change this on the server' }, 400);
+    if (['login', 'directory', 'ai.key'].includes(key))
+      return c.json({ error: 'Change this on the server' }, 400);
     return c.json({
       result: await as(c, (tx) =>
         tx.value('select brainstem.change_setting($1, $2, $3)', [

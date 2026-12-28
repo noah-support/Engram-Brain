@@ -15,8 +15,8 @@ Each company creates its own internal app. Engram supplies the app manifest.
 | Record type | Source rank | Lane | Author known? |
 | --- | --- | --- | --- |
 | Message by a person | message | batch | Yes |
-| Message by a bot or app | unverified, or dropped as noise | batch | The app |
-| Message by someone from another company (shared channel) | message for a known contact, otherwise unverified | batch | Yes |
+| Message by a bot or app | dropped as noise | none | The app |
+| Message by someone from another company (shared channel) | unverified | batch | Yes |
 
 Reactions, join messages and messages without content are dropped. Files are not read in the first version.
 
@@ -56,8 +56,14 @@ The app gets no right to write. Direct messages need separate rights and stay ou
 - **Deletions:** `message_deleted` withdraws the facts and deletes the stored text.
 - **Private channels:** only read when the app was added and the channel is linked. The audience is the list of members.
 - **Changes in access:** member events and a full comparison every hour. When it cannot be checked, access stays closed.
-- **Outage:** Slack retries three times, after which Engram reads the history from the last item it has. *Delayed Events* adds hourly retries for 24 hours and should be on.
+- **Outage:** Slack retries three times. Once a day Engram also reads the last two days of each linked channel again, and skips what it already has. *Delayed Events* adds hourly retries for 24 hours and should be on.
 - **Person, system or agent:** a message with a `bot_id` was not written by a person.
+
+## Known limits
+
+- Reading the history finds replies in threads that started in that period. A missed reply in an older thread is not found.
+- After linking a channel, Engram reads the last 90 days (setting `keep.history_days`).
+- A deletion that Slack could not deliver is not noticed by the daily check.
 
 ## Open questions
 

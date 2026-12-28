@@ -13,7 +13,9 @@
     "format": "biome check --write .",
     "boundaries": "node tests/boundaries.ts",
     "test": "vitest run",
-    "dev:db": "docker compose -f setup/dev.compose.yaml up -d --wait"
+    "dev:db": "docker compose -f setup/dev.compose.yaml up -d --wait",
+    "new-connector": "node setup/new-connector.ts",
+    "test:load": "node tests/load.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

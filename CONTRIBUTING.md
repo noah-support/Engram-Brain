@@ -7,7 +7,7 @@ Thank you for helping. Engram Brain is in an early stage, so the most useful con
 - Bug reports with steps to reproduce them.
 - Improvements to the documentation, especially where something was unclear to you.
 - Test cases: a message or record, and what should be learned from it. Use invented data only.
-- Connectors for other apps, once the connector guide is published.
+- Connectors for other apps. Follow the [connector guide](docs/connectors/BUILDING.md).
 
 Please open an issue before you start on something large. That way nobody builds the same thing twice, and you know beforehand whether it fits.
 

@@ -9,7 +9,7 @@ give() { # part, owner, secrets...
   chmod 500 "/to/${part:?}"
 }
 give db 999:999 db_engram_owner backup_key
-give web 1000:1000 db_engram_web db_engram_directory master_key scim_token
+give web 1000:1000 db_engram_web db_engram_directory db_engram_intake master_key scim_token
 give worker 1000:1000 db_engram_web db_engram_directory db_engram_orchestrator db_engram_intake master_key scim_token
 give manage 1000:1000 db_engram_owner db_engram_web db_engram_directory db_engram_orchestrator db_engram_intake master_key
 chown 999:999 /backup /socket

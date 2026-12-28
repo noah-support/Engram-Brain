@@ -25,11 +25,13 @@ Engram Brain turns messages, documents and records of a company into knowledge w
 | `packages/barrier` | Sign-in, company directory, access, approvals, audit |
 | `packages/association-cortex` | Regions, schemas and slots |
 | `packages/hippocampus` | Types, entities, percepts and memories |
-| `packages/senses` | Connections and incoming messages |
+| `packages/senses` | Connections, incoming messages, and keeping up with the apps |
+| `packages/connector-kit` | What every connector offers and may use |
+| `packages/orchestrator` | The AI steps and the queue worker |
 | `packages/recall` | Search, dashboard, notifications |
 | `apps/server` | Web API and background work |
 | `apps/portal` | The portal, in React. Talks only to the web API |
-| `connectors` | One folder for each app |
+| `connectors` | One folder for each app. Follow [BUILDING.md](docs/connectors/BUILDING.md) |
 | `setup` | Docker files, backup, install |
 
 Access rules are in `packages/brainstem/migrations`. A migration that has been released never changes: add a new one.
@@ -43,7 +45,9 @@ pnpm --filter @engram/portal build        # the browser test needs it
 pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test
 ```
 
-- A change to access needs a test in `tests/db` that tries to break it.
+- A change to access needs a test in `tests/db` or `tests/flow` that tries to break it.
+- A change to receiving, reading or search needs `pnpm test:load`, which takes about a minute.
+- A change to a prompt needs a new `promptVersion` and a run of `tests/evaluate.ts`. That run costs money, so ask first.
 - A new table needs row security and a rule for each database user. A test fails when it is missing.
 - A large choice needs a record in `docs/decisions`.
 - TypeScript runs directly in Node 24, so no enums, namespaces or parameter properties.

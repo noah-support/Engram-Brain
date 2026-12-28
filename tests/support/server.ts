@@ -2,8 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../../apps/server/src/app.ts';
+import slack from '../../connectors/slack/src/index.ts';
 import { hash, Login } from '../../packages/barrier/src/index.ts';
 import { createLog, Database, FileKeyStore } from '../../packages/brainstem/src/index.ts';
+import { registry, Thalamus } from '../../packages/senses/src/index.ts';
 import { companyLogin } from './company-login.ts';
 import { testDatabase, userUrl } from './db.ts';
 
@@ -18,6 +20,7 @@ export async function testServer(url = 'http://localhost:8080') {
   ]);
   const db = new Database(userUrl('engram_web', data.name), { max: 8 });
   const directoryDb = new Database(userUrl('engram_directory', data.name), { max: 2 });
+  const intakeDb = new Database(userUrl('engram_intake', data.name), { max: 4 });
   const masterKey = 'a-master-key-for-tests-only-123456789';
   const keys = new FileKeyStore(folder, masterKey);
   const login = new Login({ db, keys, url, masterKey });
@@ -29,6 +32,7 @@ export async function testServer(url = 'http://localhost:8080') {
     log: createLog('silent'),
     url,
     scimToken: 'scim-key',
+    thalamus: new Thalamus({ db: intakeDb, keys, connectors: registry([slack]) }),
   });
   await data.owner.query(
     `insert into barrier.setup_code values ($1, 'first_admin', now() + interval '1 hour')`,
@@ -106,7 +110,7 @@ export async function testServer(url = 'http://localhost:8080') {
     install,
     keys,
     async stop() {
-      await Promise.all([db.close(), directoryDb.close(), company.stop()]);
+      await Promise.all([db.close(), directoryDb.close(), intakeDb.close(), company.stop()]);
       await data.stop();
       await rm(folder, { recursive: true });
     },
