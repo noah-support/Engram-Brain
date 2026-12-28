@@ -11,6 +11,10 @@ export const people = (tx: Tx, search: string, after: string | null, limit = 50)
     [search, after, limit],
   );
 
+/** The few people someone most likely means, for a field where you choose a person. */
+export const likelyPeople = (tx: Tx, search: string, except: string[], limit = 5) =>
+  tx.rows('select * from barrier.likely_people($1, $2, $3)', [search, except, limit]);
+
 export const groups = (tx: Tx) => tx.rows('select * from barrier.group_sizes()');
 export const admins = (tx: Tx) => tx.rows('select * from barrier.admins()');
 export const invite = (tx: Tx, email: string, name: string) =>

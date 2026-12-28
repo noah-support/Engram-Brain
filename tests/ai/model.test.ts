@@ -10,6 +10,7 @@ import {
   providers,
   Reading,
   readPrompt,
+  tryModel,
   Verdicts,
   type Work,
 } from '../../packages/orchestrator/src/index.ts';
@@ -169,6 +170,53 @@ test('Anthropic gets the effort for each kind of work, and reuses the fixed inst
   await p.ask('judge');
   expect(p.sent.map((s) => s.body.output_config.effort)).toEqual(['low', 'medium']);
   expect(p.sent[0]!.body.system[0].cache_control).toEqual({ type: 'ephemeral' });
+});
+
+test('OpenRouter may only use companies that keep nothing, and a failure with status 200 is a failure', async () => {
+  const p = pretend('openrouter');
+  await p.ask();
+  expect(p.sent[0]!.url).toBe('https://openrouter.ai/api/v1/chat/completions');
+  expect(p.sent[0]!.body.provider).toEqual({ data_collection: 'deny', require_parameters: true });
+  const s = { provider: 'openrouter' as const, model: 'x', price: { input: 0, output: 0 } };
+  for (const body of [
+    { error: { code: 502, message: 'down' } },
+    {
+      ...(wrap.chat('{"choice":', 'done') as object),
+      choices: [{ error: { code: 502 }, finish_reason: 'error' }],
+    },
+  ]) {
+    const model = models({
+      work: { read: s, choose: s, judge: s },
+      access: { openrouter: { apiKey: 'invented' } },
+      retries: 0,
+      fetcher: async () => Response.json(body),
+    });
+    const asked = model.ask({ work: 'read', system: 's', input: 'i', schema: Choice }, () => {});
+    await expect(asked).rejects.toMatchObject({ status: 502 });
+  }
+});
+
+test('trying a model tells why the provider refuses, without the key. Reading a message never does', async () => {
+  const apiKey = 'sk-ant-invented-key-0001';
+  const refuse: typeof fetch = async () =>
+    Response.json(
+      { type: 'error', error: { message: `Your credit balance is too low. ${apiKey} and sk-other-12345` } },
+      { status: 400 },
+    );
+  const s = { provider: 'anthropic' as const, model: 'claude-haiku-5-5' };
+  const tried: any = await tryModel(s, { apiKey }, refuse).catch((e) => e);
+  expect(tried).toMatchObject({ status: 400, reason: 'Your credit balance is too low. … and …' });
+  const model = models({
+    work: { read: s, choose: s, judge: s },
+    access: { anthropic: { apiKey } },
+    fetcher: refuse,
+    retries: 0,
+  });
+  const read: any = await model
+    .ask({ work: 'read', system: 's', input: 'i', schema: Choice }, () => {})
+    .catch((e) => e);
+  expect(read.reason).toBeUndefined();
+  expect(JSON.stringify([read, read.message])).not.toMatch(/credit/);
 });
 
 test('each kind of work can go to another provider, and nothing starts until all are ready', async () => {

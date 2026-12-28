@@ -8,13 +8,16 @@ Companies have contracts with different AI providers, and some may not send any 
 
 ## Decision
 
-An admin chooses a provider and a model for each kind of work: reading messages, choosing between names, and comparing facts. It can be Anthropic, OpenAI, xAI, Groq, a server of the company itself, or any other provider with an API like the one of OpenAI.
+An admin chooses a provider and a model for each kind of work: reading messages, choosing between names, and comparing facts. It can be Anthropic, OpenAI, OpenRouter, xAI, Groq, a server of the company itself, or any other provider with an API like the one of OpenAI.
 
 `packages/orchestrator/src/model.ts` is the only file that talks to a provider. It uses the Vercel AI SDK, which knows the differences between them.
 
 - A new provider, address or model needs a second admin, unless a [super admin](0013-a-super-admin.md) does it. That person sees where the text will go.
 - Before a model is saved, Engram asks it one small invented question. A model that cannot answer in a fixed form is refused.
 - Requests never follow to another address. OpenAI and xAI are told not to keep them.
+- OpenRouter passes text on to other companies. Engram only allows companies that do not keep the text and that can answer in a fixed form. Some models are then not available.
+- Disconnecting a provider needs no second admin, because it only stops text from going out.
+- A refused trial shows what the provider says, because that question is invented. Errors about real messages only show a number.
 - A refusal, a cut-off answer or an answer in the wrong form counts as “I do not know”. Engram never sends the text to another provider on its own.
 - Every fact keeps the name of the models that read it.
 

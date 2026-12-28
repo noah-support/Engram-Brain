@@ -10,7 +10,13 @@ export type Lane = 'fast' | 'batch' | 'history';
 const longest = 100_000;
 
 /** Saves the changes of one request. The database decides who may see them. */
-export async function take(tx: Tx, connector: Connector, connection: string, changes: Change[], lane?: Lane) {
+export async function take(
+  tx: Tx,
+  connector: Pick<Connector, 'recordTypes'>,
+  connection: string,
+  changes: Change[],
+  lane?: Lane,
+) {
   const noise = new Map<string, number>();
   let saved = 0;
   for (const change of changes) {

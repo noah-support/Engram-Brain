@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, LoaderCircle, Search, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { AlertDialog, Dialog } from 'radix-ui';
 import {
   type ButtonHTMLAttributes,
   createContext,
@@ -130,16 +130,19 @@ export const Check = ({
   hint,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   hint?: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
 }) => (
-  <label className="flex cursor-pointer gap-3">
+  <label className={cx('flex gap-3', !disabled && 'cursor-pointer')}>
     <input
       type="checkbox"
       checked={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
       className="mt-1 size-4 accent-primary"
     />
@@ -396,6 +399,58 @@ export function Toasts({ children }: { children: ReactNode }) {
   );
 }
 
+/** Asks "are you sure?" before something is taken away. Shows its own progress and problem. */
+export function Sure({
+  title,
+  text,
+  yes,
+  path,
+  done,
+  children,
+}: {
+  title: string;
+  text: string;
+  /** What the button does, such as "End access". */
+  yes: string;
+  path: string;
+  done?: (result: Data) => void;
+  /** The button that asks. */
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const send = useSend((r) => {
+    setOpen(false);
+    done?.(r);
+  });
+  return (
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={(o) => {
+        send.reset();
+        setOpen(o);
+      }}
+    >
+      <AlertDialog.Trigger asChild>{children}</AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/45" />
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-3 rounded-xl bg-card p-6 shadow-2xl">
+          <AlertDialog.Title>{title}</AlertDialog.Title>
+          <AlertDialog.Description className="text-muted">{text}</AlertDialog.Description>
+          {send.error && <Problem error={send.error} />}
+          <div className="mt-3 flex flex-wrap justify-end gap-3">
+            <AlertDialog.Cancel asChild>
+              <Button>{t('Cancel')}</Button>
+            </AlertDialog.Cancel>
+            <Button look="bad" busy={send.isPending} onClick={() => send.mutate({ method: 'DELETE', path })}>
+              {yes}
+            </Button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
 /** A form beside the page. */
 export function Drawer({
   title,
@@ -460,7 +515,7 @@ export function Form({
   );
 }
 
-/** Choose a person by typing part of their name. */
+/** Choose a person. Shows the five most likely people at once, and others while you type. */
 export function PersonPicker({
   label,
   hint,
@@ -476,9 +531,12 @@ export function PersonPicker({
   onChange: (p: { id: string; name: string } | null) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
   const found = useQuery({
-    ...get(`/people?search=${encodeURIComponent(search)}`),
-    enabled: search.length > 1,
+    ...get(`/people/likely?search=${encodeURIComponent(search)}&except=${except ?? ''}`),
+    enabled: open && !value,
+    // The list stays while the next one loads, so that it does not jump.
+    placeholderData: (before: Data) => before,
   });
   if (value)
     return (
@@ -495,32 +553,37 @@ export function PersonPicker({
       </Field>
     );
   return (
-    <div>
+    // biome-ignore lint/a11y/noStaticElementInteractions: only opens and closes the list with the field inside it
+    <div
+      className="relative"
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+    >
       <Input label={label} hint={hint} value={search} onChange={setSearch} placeholder={t('Type a name')} />
-      {found.data && (
-        <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border">
-          {found.data.every((p: Data) => p.id === except) && (
-            <li className="px-3 py-2 text-muted">{t('Nobody with this name')}</li>
-          )}
-          {found.data
-            .filter((p: Data) => p.id !== except)
-            .map((p: Data) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover"
-                  onClick={() => {
-                    onChange(p);
-                    setSearch('');
-                  }}
-                >
-                  <Avatar name={p.name} size={28} />
-                  <span className="truncate">
-                    {p.name} <span className="text-muted">{p.email}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
+      {open && found.data && (
+        // Over the page, so that a button below it does not move away while you click it.
+        <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-card shadow-lg">
+          {found.data.length === 0 && <li className="px-3 py-2 text-muted">{t('Nobody with this name')}</li>}
+          {found.data.map((p: Data) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover"
+                // Safari does not focus a button on a click, and the list would close too early.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChange(p);
+                  setSearch('');
+                  setOpen(false);
+                }}
+              >
+                <Avatar name={p.name} size={28} />
+                <span className="truncate">
+                  {p.name} <span className="text-muted">{p.email}</span>
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>

@@ -22,6 +22,7 @@ import {
   SearchBox,
   Section,
   Select,
+  Sure,
   Tabs,
   useSay,
   useSend,
@@ -209,11 +210,11 @@ const sentTo = (x: Data) =>
     : t('Done');
 
 function Region({ r, waits }: { r: Data; waits: Data[] }) {
+  const me = useMe();
   const say = useSay();
   const tell = (x: Data) => say(sentTo(x));
   const present = r.has_owner && r.owner ? { id: r.owner_id, name: r.owner } : null;
   const presentDeputy = r.has_owner && r.deputy ? { id: r.deputy_id, name: r.deputy } : null;
-  const act = useSend();
   const give = useSend((x) => {
     tell(x);
     setPerson(null);
@@ -291,7 +292,6 @@ function Region({ r, waits }: { r: Data; waits: Data[] }) {
       )}
       <section>
         <h3 className="mb-2">{t('Who has access')}</h3>
-        {act.error && <Problem error={act.error} />}
         <Rows>
           <Load path={`/regions/${r.id}/access`}>
             {(list) =>
@@ -307,12 +307,23 @@ function Region({ r, waits }: { r: Data; waits: Data[] }) {
                     .filter(Boolean)
                     .join(', ')}
                 >
-                  <Button
-                    look="bad"
-                    onClick={() => act.mutate({ method: 'DELETE', path: `/access/${g.id}` })}
+                  <Sure
+                    title={t('End this access?')}
+                    text={
+                      g.person_id === me.id
+                        ? t('This is your own access. You can no longer see what is in {region}.', {
+                            region: r.name,
+                          })
+                        : t('{name} can no longer see what is in {region}, starting now.', {
+                            name: g.person ?? g.group,
+                            region: r.name,
+                          })
+                    }
+                    yes={t('End access')}
+                    path={`/access/${g.id}`}
                   >
-                    {t('End')}
-                  </Button>
+                    <Button look="bad">{t('End')}</Button>
+                  </Sure>
                 </Row>
               ))
             }
@@ -579,35 +590,25 @@ function Everyone({ canInvite }: { canInvite: boolean }) {
 
 function Admins() {
   const me = useMe();
-  const say = useSay();
   const may = me.admin.includes('access_admin');
-  const [adding, setAdding] = useState(false);
-  const [person, setPerson] = useState<Data>(null);
-  const [kinds, setKinds] = useState<string[]>([]);
-  const act = useSend();
-  const add = useSend((r) => {
-    say(sentTo(r));
-    setPerson(null);
-    setKinds([]);
-    setAdding(false);
-  });
+  /** The person whose roles are open. Without an ID it is somebody new. */
+  const [open, setOpen] = useState<{ id?: string; name?: string } | null>(null);
   return (
-    <>
-      {may && (
-        <div className="mb-4">
-          <Button look="main" onClick={() => setAdding(true)}>
-            <Plus size={17} />
-            {t('Name an admin')}
-          </Button>
-        </div>
-      )}
-      {act.error && <Problem error={act.error} />}
-      <Load path="/admins">
-        {(list) => (
+    <Load path="/admins">
+      {(list) => (
+        <>
+          {may && (
+            <div className="mb-4">
+              <Button look="main" onClick={() => setOpen({})}>
+                <Plus size={17} />
+                {t('Name an admin')}
+              </Button>
+            </div>
+          )}
           <Rows>
             {list.map((a: Data) => (
               <Row key={a.person_id} icon={<Avatar name={a.name} />} title={a.name}>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {a.kinds.map((k: string) => (
                     <span
                       key={k}
@@ -615,49 +616,115 @@ function Admins() {
                     >
                       {t(adminNames[k]![0])}
                       {may && (me.super || k !== 'super_admin') && (
-                        <button
-                          type="button"
-                          aria-label={t('End {role} for {name}', { role: adminNames[k]![0], name: a.name })}
-                          className="px-1 text-muted hover:text-bad"
-                          onClick={() =>
-                            act.mutate({ method: 'DELETE', path: `/admin/admins/${a.person_id}/${k}` })
+                        <Sure
+                          title={t('End the role {role}?', { role: t(adminNames[k]![0]) })}
+                          text={
+                            a.person_id === me.id
+                              ? t(
+                                  'This is your own role. You lose these rights at once, and someone else has to give them back.',
+                                )
+                              : t('{name} loses these rights at once.', { name: a.name })
                           }
+                          yes={t('End role')}
+                          path={`/admin/admins/${a.person_id}/${k}`}
                         >
-                          ×
-                        </button>
+                          <button
+                            type="button"
+                            aria-label={t('End {role} for {name}', {
+                              role: t(adminNames[k]![0]),
+                              name: a.name,
+                            })}
+                            className="px-1 text-muted hover:text-bad"
+                          >
+                            ×
+                          </button>
+                        </Sure>
                       )}
                     </span>
                   ))}
+                  {may && (me.super || a.person_id !== me.id) && !a.kinds.includes('super_admin') && (
+                    <Button
+                      onClick={() => setOpen({ id: a.person_id, name: a.name })}
+                      aria-label={t('Add a role for {name}', { name: a.name })}
+                    >
+                      <Plus size={16} />
+                      {t('Add a role')}
+                    </Button>
+                  )}
                 </div>
               </Row>
             ))}
           </Rows>
-        )}
-      </Load>
-      <Drawer title={t('Name an admin')} open={adding} onClose={() => setAdding(false)}>
-        <Form
-          send={add}
-          ready={!!person && kinds.length > 0}
-          submit={() => add.mutate({ path: '/admin/admins', body: { person: person.id, kinds } })}
-        >
-          <PersonPicker label={t('Person')} value={person} onChange={setPerson} />
-          <fieldset className="grid gap-3">
-            <legend className="mb-2 font-medium">{t('Roles')}</legend>
-            {Object.entries(adminNames)
-              .filter(([k]) => me.super || k !== 'super_admin')
-              .map(([k, [n, h]]) => (
-                <Check
-                  key={k}
-                  label={t(n)}
-                  hint={t(h)}
-                  value={kinds.includes(k)}
-                  onChange={(on) => setKinds(on ? [...kinds, k] : kinds.filter((x) => x !== k))}
-                />
-              ))}
-          </fieldset>
-        </Form>
-      </Drawer>
-    </>
+          <Drawer
+            title={open?.id ? t('Roles of {name}', { name: open.name! }) : t('Name an admin')}
+            open={!!open}
+            onClose={() => setOpen(null)}
+          >
+            {open && (
+              <Roles
+                key={open.id ?? ''}
+                person={open.id ? (open as { id: string; name: string }) : null}
+                list={list}
+                done={() => setOpen(null)}
+              />
+            )}
+          </Drawer>
+        </>
+      )}
+    </Load>
+  );
+}
+
+/** Adds roles to someone. What the person already has is shown, and ends with the × in the list. */
+function Roles({
+  person: fixed,
+  list,
+  done,
+}: {
+  person: { id: string; name: string } | null;
+  list: Data[];
+  done: () => void;
+}) {
+  const me = useMe();
+  const say = useSay();
+  const [person, setPerson] = useState<Data>(fixed);
+  const [kinds, setKinds] = useState<string[]>([]);
+  const has: string[] = list.find((a) => a.person_id === person?.id)?.kinds ?? [];
+  const add = useSend((r) => {
+    say(sentTo(r));
+    done();
+  });
+  return (
+    <Form
+      send={add}
+      ready={!!person && kinds.length > 0}
+      submit={() => add.mutate({ path: '/admin/admins', body: { person: person.id, kinds } })}
+    >
+      {!fixed && (
+        <PersonPicker
+          label={t('Person')}
+          hint={t('For someone in the list, choose “Add a role” there.')}
+          except={list.map((a) => a.person_id).join(',')}
+          value={person}
+          onChange={setPerson}
+        />
+      )}
+      <fieldset className="grid gap-3">
+        <legend className="mb-2 font-medium">{t('Roles')}</legend>
+        {Object.entries(adminNames)
+          .filter(([k]) => me.super || k !== 'super_admin')
+          .map(([k, [n, h]]) => (
+            <Check
+              key={k}
+              label={t(n)}
+              hint={has.includes(k) ? t('Already has this role') : t(h)}
+              disabled={has.includes(k)}
+              value={has.includes(k) || kinds.includes(k)}
+              onChange={(on) => setKinds(on ? [...kinds, k] : kinds.filter((x) => x !== k))}
+            />
+          ))}
+      </fieldset>
+    </Form>
   );
 }
 

@@ -24,7 +24,7 @@ For a super admin the connection works at once. Otherwise a second admin approve
 
 ## 3. Choose the AI models
 
-Under **Sources**, **AI models**, a system admin connects a provider: Anthropic, OpenAI, xAI, Groq, your own server, or another provider with an API like the one of OpenAI. Use a key with a spending limit.
+Under **Sources**, **AI models**, a system admin connects a provider: Anthropic, OpenAI, OpenRouter, xAI, Groq, your own server, or another provider with an API like the one of OpenAI. Use a key with a spending limit.
 
 At the start, all work goes to Anthropic. To change that, choose a provider and model for each of the three kinds of work. Engram tries the model first. Until all three have a connected provider, messages wait.
 

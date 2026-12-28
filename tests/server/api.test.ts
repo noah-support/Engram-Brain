@@ -141,6 +141,16 @@ test('the key of an app never comes back and is not in the database', async () =
   );
 });
 
+test('a field for a person starts with the most likely people, and leaves out who cannot be chosen', async () => {
+  const names = async (q: string) => (await cas.get(`/people/likely?${q}`)).map((p: any) => p.name);
+  const all = await names('search=');
+  expect(all.length).toBeLessThanOrEqual(5);
+  expect(all.slice(0, 2)).toContain('ann');
+  expect((await names('search=ca'))[0]).toBe('cas');
+  expect(await names(`search=&except=${(await ann.get('/me')).id}`)).not.toContain('ann');
+  expect((await s.browser().api('GET', '/people/likely')).status).toBe(401);
+});
+
 test('a mistake in the keys of an app shows at once', async () => {
   const send = (secret: string, system = 'slack') =>
     ann.api('POST', '/admin/connections', { system, name: 'Slack', mode: 'push', secret });
@@ -197,6 +207,20 @@ test('an AI provider and a model both need a second admin, and the key never com
   expect(asked.at(-1)).toEqual({ url: `${own.url}/chat/completions`, key: `Bearer ${key}` });
   expect(await approve('ai.work.read')).toMatchObject({ provider: 'own', model: 'good' });
   expect(JSON.stringify(await ann.get('/admin/settings'))).not.toMatch(/invented-key|secretRef/);
+
+  // A connected provider shows who connected it and a part of the key, only to a system admin.
+  const seen = await bob.get('/admin/ai/providers/own');
+  expect(seen).toMatchObject({ connected: true, url: own.url, key: 'invent…ests', changed_by: 'bob' });
+  expect(JSON.stringify(seen)).not.toContain(key);
+  expect((await cas.api('GET', '/admin/ai/providers/own')).status).toBe(403);
+  expect((await cas.api('DELETE', '/admin/ai/providers/own')).status).toBe(403);
+  // Connecting needs a second person. Disconnecting does not, and the key is gone.
+  expect((await bob.api('DELETE', '/admin/ai/providers/own')).body.result).toBe('done');
+  expect(await bob.get('/admin/ai/providers/own')).toEqual({ connected: false });
+  await expect(s.keys.get(secretRef)).rejects.toThrow();
+  const why = 'We have a contract with them';
+  expect((await ann.api('POST', '/admin/ai/providers/openrouter', { key, why })).body.result).toBe('done');
+  expect(await ann.get('/admin/ai/providers/openrouter')).toMatchObject({ changed_by: 'ann', reason: why });
 });
 
 test('facts: something hidden looks the same as something that does not exist', async () => {

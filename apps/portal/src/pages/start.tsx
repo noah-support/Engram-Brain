@@ -6,6 +6,7 @@ import { api, type Data, get, t } from '../api.ts';
 import { Logo, useMe } from '../main.tsx';
 import {
   Button,
+  Chip,
   Form,
   Input,
   Load,
@@ -403,6 +404,20 @@ export function Setup() {
   );
 }
 
+const Step = ({ n, text, done }: { n: number; text: string; done: boolean }) => (
+  <h2 className="mb-1 flex items-center gap-2.5">
+    <span className="flex-1">
+      {n}. {text}
+    </span>
+    {done && (
+      <Chip tone="good">
+        <CircleCheck size={17} aria-hidden />
+        {t('Done')}
+      </Chip>
+    )}
+  </h2>
+);
+
 /** Whether the first steps were shown since this page was loaded. */
 export const greeted = { yet: false };
 /** The steps after the first sign-in. Everything can also be done later. */
@@ -412,6 +427,7 @@ export function Welcome() {
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
   const [invite, setInvite] = useState({ name: '', email: '' });
   const [region, setRegion] = useState('');
+  const ready = me.steps.admin && me.steps.region && me.steps.owner;
   const named = useSend();
   const invited = useSend((r) => {
     setPerson({ id: r.id, name: invite.name });
@@ -427,12 +443,16 @@ export function Welcome() {
       busy={end.isPending}
       onClick={() => end.mutate({ method: 'PATCH', path: '/me/preferences', body: { welcomed: true } })}
     >
-      {t('Close these steps')}
+      {ready ? t('Go to Explore') : t('Close these steps')}
     </Button>
   );
   return (
     <Page
-      title={t('Hello {name}, three steps to start', { name: me.name })}
+      title={
+        ready
+          ? t('Hello {name}, all steps are done', { name: me.name })
+          : t('Hello {name}, three steps to start', { name: me.name })
+      }
       intro={t(
         'You are the super admin: you can do everything alone. For other admins, risky actions need a second person.',
       )}
@@ -440,7 +460,7 @@ export function Welcome() {
     >
       <div className="grid max-w-2xl gap-10">
         <section>
-          <h2 className="mb-1">1. {t('Name another admin')}</h2>
+          <Step n={1} text={t('Name another admin')} done={me.steps.admin} />
           <p className="mb-4 text-muted">
             {t('Not required, but someone else can then help when you are away.')}
           </p>
@@ -506,7 +526,7 @@ export function Welcome() {
           </div>
         </section>
         <section>
-          <h2 className="mb-1">2. {t('Make your regions')}</h2>
+          <Step n={2} text={t('Make your regions')} done={me.steps.region} />
           <p className="mb-4 text-muted">
             {t(
               'A region is a part of the company with its own owner, such as Sales or Finance. You name the owner under People and access.',
@@ -534,7 +554,7 @@ export function Welcome() {
           </div>
         </section>
         <section>
-          <h2 className="mb-1">3. {t('Name an owner for each region')}</h2>
+          <Step n={3} text={t('Name an owner for each region')} done={me.steps.owner} />
           <p className="mb-4 text-muted">{t('The owner decides who may read. This can also be you.')}</p>
           <Button look="main" onClick={() => go({ to: '/people', search: { tab: undefined } })}>
             {t('Go to People and access')}

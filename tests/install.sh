@@ -75,6 +75,13 @@ sql "select 1 from barrier.principal" | grep -q 1 || fail "there was nobody to d
 ./engram wipe >/dev/null
 [ "$(sql "select count(*) from barrier.principal")" = 0 ] || fail "there are still people"
 ./engram test-people >/dev/null || fail "no test people after emptying"
+./engram practice >"$work/practice" || fail "the practice command"
+grep -q "engram practice" "$work/practice" || fail "the practice command shows no help"
+! ./engram practice 1 >"$work/practice" || fail "practice without a region"
+grep -q "no region called Projects" "$work/practice" || fail "practice gives no reason"
+rm "$work/practice"
+sql "insert into cortex.region (name, owner_id, owner_accepted_at) select 'Projects', id, now() from barrier.principal where name = 'Bob Test'" >/dev/null
+./engram practice many 3 | grep -q "Sent 3" || fail "the practice messages"
 ./engram backup | grep -q "Backup made" || fail "no backup after emptying"
 ./engram check-backup | grep -q "can be restored" || fail "the backup check after emptying"
 
