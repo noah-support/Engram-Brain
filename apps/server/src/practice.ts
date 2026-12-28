@@ -89,7 +89,9 @@ const steps: Record<string, Step> = {
 const help = [
   'Use: ./engram practice <what>',
   '',
-  ...Object.entries(steps).map(([n, s]) => `  ${n.padEnd(4)} ${s.title}`),
+  ...Object.entries(steps)
+    .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+    .map(([n, s]) => `  ${n.padEnd(4)} ${s.title}`),
   '',
   '  many [20]                               Send 1 to 100 different messages, in three languages',
   '  say <channel> <person> "<text>"         Your own message. Channels: project-nova, nova-secret, random',

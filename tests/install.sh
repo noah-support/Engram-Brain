@@ -75,7 +75,8 @@ sql "select 1 from barrier.principal" | grep -q 1 || fail "there was nobody to d
 ./engram wipe >/dev/null
 [ "$(sql "select count(*) from barrier.principal")" = 0 ] || fail "there are still people"
 ./engram test-people >/dev/null || fail "no test people after emptying"
-./engram practice | grep -q "practice" || fail "the practice command"
+./engram practice >"$work/practice" || fail "the practice command"
+grep -q "engram practice" "$work/practice" || fail "the practice command shows no help"
 ! ./engram practice 1 >"$work/practice" || fail "practice without a region"
 grep -q "no region called Projects" "$work/practice" || fail "practice gives no reason"
 rm "$work/practice"
