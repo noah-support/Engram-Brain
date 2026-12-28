@@ -103,6 +103,8 @@ const help = [
 ];
 
 class Stop extends Error {}
+/** The AI provider refused. Only the worker can ask it why. */
+class Refused extends Error {}
 type Say = (line: string) => void;
 
 const person = async (tx: Tx, name: string) => {
@@ -241,6 +243,13 @@ async function result(db: Database, connection: string, ref: string, say: Say) {
         );
       return;
     }
+    const refused = await db.as({}, (tx) =>
+      tx.value(
+        `select exists (select from brainstem.ai_call where stimulus_id = $1 and outcome = 'failed')`,
+        [now.id],
+      ),
+    );
+    if (refused) throw new Refused('The AI provider did not answer the question. This is why:');
     if (now.status === 'failed') return say('Reading failed. See: ./engram logs worker');
     if (Date.now() >= until)
       return say(
@@ -334,14 +343,18 @@ async function run(db: Database, args: string[], say: Say) {
   if (step) say(`This must happen: ${step.must}`);
 }
 
-/** False when nothing could be done. The reason was said. */
-export async function practice(db: Database, args: string[], say: Say): Promise<boolean> {
+/** "stopped" when nothing could be done, "refused" when the AI provider is the problem. The reason was said. */
+export async function practice(
+  db: Database,
+  args: string[],
+  say: Say,
+): Promise<'done' | 'stopped' | 'refused'> {
   try {
     await run(db, args, say);
-    return true;
+    return 'done';
   } catch (error) {
-    if (!(error instanceof Stop)) throw error;
+    if (!(error instanceof Stop || error instanceof Refused)) throw error;
     say(error.message);
-    return false;
+    return error instanceof Stop ? 'stopped' : 'refused';
   }
 }

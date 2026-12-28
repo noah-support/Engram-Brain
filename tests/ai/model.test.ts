@@ -3,6 +3,7 @@ import {
   asData,
   type Call,
   Choice,
+  checkModels,
   choosePrompt,
   modelFrom,
   models,
@@ -215,8 +216,20 @@ test('trying a model tells why the provider refuses, without the key. Reading a 
   const read: any = await model
     .ask({ work: 'read', system: 's', input: 'i', schema: Choice }, () => {})
     .catch((e) => e);
+  expect(read).toMatchObject({ status: 400, code: 'no_credit' });
   expect(read.reason).toBeUndefined();
-  expect(JSON.stringify([read, read.message])).not.toMatch(/credit/);
+  // The same question as the real work, for each kind of work.
+  const settings = {
+    ...Object.fromEntries(['read', 'choose', 'judge'].map((w) => [`ai.work.${w}`, s])),
+    'ai.provider.anthropic': { secretRef: 'a' },
+  };
+  const checked = await checkModels(settings, async () => apiKey, refuse);
+  expect(checked).toHaveLength(3);
+  for (const c of checked)
+    expect(c).toMatchObject({ result: 'refused', status: 400, noCredit: true, reason: tried.reason });
+  const none = await checkModels({ ...settings, 'ai.provider.anthropic': null }, async () => '', refuse);
+  expect(none.every((c) => c.result === 'not connected')).toBe(true);
+  expect(JSON.stringify([read, read.message])).not.toMatch(/balance/);
 });
 
 test('each kind of work can go to another provider, and nothing starts until all are ready', async () => {

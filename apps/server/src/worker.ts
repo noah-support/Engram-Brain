@@ -109,6 +109,7 @@ every(30, 'AI settings', async () => {
           stimulus,
           problem: error.name,
           status: (error as { status?: number }).status,
+          code: (error as { code?: string }).code,
         }),
     }),
   };

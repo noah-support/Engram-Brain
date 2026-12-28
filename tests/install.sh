@@ -90,6 +90,15 @@ grep -q "no region called Projects" "$work/practice" || fail "practice gives no 
 rm "$work/practice"
 sql "insert into cortex.region (name, owner_id, owner_accepted_at) select 'Projects', id, now() from barrier.principal where name = 'Bob Test'" >/dev/null
 ./engram practice many 3 | grep -q "Sent 3" || fail "the practice messages"
+! ./engram check-ai >"$work/check" || fail "the AI check says that all is well without a provider"
+[ "$(grep -c "not connected" "$work/check")" = 3 ] || fail "the AI check does not say what is missing"
+# Our own web server stands in for a provider that refuses.
+sql "update brainstem.setting set value = '{\"url\":\"http://web:8080/api\"}' where key = 'ai.provider.own'" >/dev/null
+sql "update brainstem.setting set value = '{\"provider\":\"own\",\"model\":\"x\",\"price\":{\"input\":0,\"output\":0}}' where key like 'ai.work.%'" >/dev/null
+sleep 31
+! ./engram practice 1 >"$work/check" || fail "practice does not notice a refusal"
+grep -qE "refused \(4[0-9][0-9]\)" "$work/check" || fail "practice does not say why the provider refused"
+rm "$work/check"
 ./engram backup | grep -q "Backup made" || fail "no backup after emptying"
 ./engram check-backup | grep -q "can be restored" || fail "the backup check after emptying"
 

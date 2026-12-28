@@ -14,9 +14,15 @@ let reading: NodeJS.Timeout;
 let worker: Worker;
 let ann: ReturnType<typeof s.browser>;
 let bob: typeof ann;
+let refuse = false;
+const noCall = { model: 'x', inputTokens: 0, cachedTokens: 0, outputTokens: 0, cost: 0, ms: 1 };
 const model: Model = {
   version: 'pretend',
-  async ask(q) {
+  async ask(q, report) {
+    if (refuse) {
+      report({ ...noCall, step: q.work, outcome: 'failed' });
+      throw Object.assign(new Error('x'), { name: 'ProviderError', status: 400, code: 'no_credit' });
+    }
     const { message } = JSON.parse(q.input.replace(/^<data>|<\/data>$/g, ''));
     const m = message.match(
       /^(?:The go-live of project (Nova) is (\d\d) March 2027|We decided .+ project (Nova) .+)\.$/,
@@ -37,8 +43,8 @@ const model: Model = {
 };
 const run = async (...args: string[]) => {
   const lines: string[] = [];
-  const ok = await practice(owner, args, (l) => lines.push(l));
-  return { ok, out: lines.join('\n') };
+  const result = await practice(owner, args, (l) => lines.push(l));
+  return { ok: result === 'done', result, out: lines.join('\n') };
 };
 const facts = async (who: typeof ann) =>
   (await who.get('/memories?search=nova')).map((m: any) => m.content as string);
@@ -55,7 +61,7 @@ beforeAll(async () => {
     db,
     reader: new Reader({ db, model }),
     failed: (_, e) => {
-      throw e;
+      if (!refuse) throw e;
     },
   });
   reading = setInterval(() => void worker.step(), 100);
@@ -112,4 +118,11 @@ test('practice messages behave like real ones, for access too', async () => {
   expect(await s.data.one('select status from senses.connection')).toBe('active');
   await s.data.owner.query('select senses.close_unchecked()');
   expect(await facts(bob)).toContain('The go-live of project Nova is 21 March 2027.');
+
+  // A refusal is told at once. Without credit, a message is never given up.
+  refuse = true;
+  expect(await run('1')).toMatchObject({ result: 'refused', out: expect.stringMatching(/This is why/) });
+  await worker.idle();
+  expect(await s.data.one('select max(attempts) from senses.job')).toBe(0);
+  refuse = false;
 }, 30_000);

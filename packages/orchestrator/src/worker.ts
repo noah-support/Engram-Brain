@@ -46,12 +46,13 @@ export class Worker {
     } catch (error) {
       this.#failed(stimulus, error as Error);
       // The provider cannot be reached or is busy: that is not the fault of this item.
-      const status = (error as { status?: number }).status;
+      const { status, code } = error as { status?: number; code?: string };
       const provider =
         /^API(Connection|User)/.test((error as Error).constructor.name) ||
         status === 401 ||
         status === 403 ||
         status === 429 ||
+        code === 'no_credit' ||
         (status ?? 0) >= 500;
       if (provider && ++this.#failures >= 5) this.#restUntil = Date.now() + 60_000;
       await this.#db
