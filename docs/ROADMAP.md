@@ -11,7 +11,7 @@ What is not built yet, and in which phase it follows. The state of what does exi
 ## Before real data
 
 - [ ] Connect the company login, which ends the [test sign-in](decisions/0012-a-test-sign-in.md) with passwords
-- [ ] Legal advice about reading messages of employees
+- [ ] Legal advice about reading messages of employees, and about what a [super admin](decisions/0013-a-super-admin.md) can look up
 
 ## Phase 3: truth
 

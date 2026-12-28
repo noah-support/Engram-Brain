@@ -7,6 +7,7 @@ import {
   Navigate,
   Outlet,
   RouterProvider,
+  useLocation,
 } from '@tanstack/react-router';
 import { Boxes, LayoutDashboard, Library, Lightbulb, Plug, Users } from 'lucide-react';
 import { createContext, StrictMode, useContext, useEffect } from 'react';
@@ -19,7 +20,7 @@ import { Entity, Facts } from './pages/facts.tsx';
 import { People } from './pages/people.tsx';
 import { Schema } from './pages/schema.tsx';
 import { Sources } from './pages/sources.tsx';
-import { Setup, SignIn, Status, Welcome } from './pages/start.tsx';
+import { greeted, Setup, SignIn, Status, Welcome } from './pages/start.tsx';
 import { Types } from './pages/types.tsx';
 import './styles.css';
 import { Avatar, Problem, Toasts } from './ui.tsx';
@@ -42,7 +43,8 @@ export const Logo = ({ size = 27 }: { size?: number }) => (
 );
 
 function Shell() {
-  const me = useQuery({ ...get('/me'), retry: false, staleTime: 30_000 });
+  const at = useLocation({ select: (l) => l.pathname });
+  const me = useQuery({ ...get('/me'), retry: false, staleTime: 15_000, refetchInterval: 30_000 });
   const setup = useQuery({
     ...get('/setup'),
     enabled: me.error instanceof ApiError && me.error.status === 401,
@@ -67,15 +69,18 @@ function Shell() {
       </div>
     );
   if (!me.data) return null;
+  // The super admin starts with the first steps, until they are done or put off.
+  if (me.data.super && !me.data.preferences.welcomed && !greeted.yet && at === '/explore')
+    return <Navigate to="/welcome" />;
   const admin: string[] = me.data.admin;
   const leads = admin.length > 0 || me.data.owns.length > 0;
   const links = [
-    { to: '/explore', text: t('Explore'), Icon: Library, show: true },
-    { to: '/facts', text: t('Facts'), Icon: Lightbulb, show: true },
-    { to: '/types', text: t('Types'), Icon: Boxes, show: true },
-    { to: '/dashboard', text: t('Dashboard'), Icon: LayoutDashboard, show: leads },
-    { to: '/sources', text: t('Sources'), Icon: Plug, show: admin.includes('connection_admin') },
-    { to: '/people', text: t('People and access'), Icon: Users, show: true },
+    { to: '/explore', text: t('Explore'), Icon: Library, show: true, n: 0 },
+    { to: '/facts', text: t('Facts'), Icon: Lightbulb, show: true, n: 0 },
+    { to: '/types', text: t('Types'), Icon: Boxes, show: true, n: 0 },
+    { to: '/dashboard', text: t('Dashboard'), Icon: LayoutDashboard, show: leads, n: 0 },
+    { to: '/sources', text: t('Sources'), Icon: Plug, show: admin.includes('connection_admin'), n: 0 },
+    { to: '/people', text: t('People and access'), Icon: Users, show: true, n: me.data.to_decide },
   ] as const;
   const item =
     'flex items-center gap-3 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-hover hover:text-foreground aria-[current=page]:bg-soft aria-[current=page]:text-primary max-md:flex-1 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:text-[11px] h-[42px] max-md:h-13';
@@ -98,9 +103,12 @@ function Shell() {
           </Link>
           {links
             .filter((l) => l.show)
-            .map(({ to, text, Icon }) => (
+            .map(({ to, text, Icon, n }) => (
               <Link key={to} to={to} className={item}>
-                <Icon size={19} aria-hidden />
+                <span className="relative">
+                  <Icon size={19} aria-hidden />
+                  {n > 0 && <Count n={n} label={t('{n} to decide', { n })} on />}
+                </span>
                 <span className="max-w-full truncate">{text}</span>
               </Link>
             ))}
@@ -108,6 +116,7 @@ function Shell() {
             <Avatar name={me.data.name} size={30} />
             <span className="max-w-full truncate max-md:hidden">{me.data.name}</span>
             <span className="md:hidden">{t('You')}</span>
+            {me.data.unread > 0 && <Count n={me.data.unread} label={t('{n} new', { n: me.data.unread })} />}
           </Link>
         </nav>
         <main id="main" tabIndex={-1} className="overflow-y-auto outline-none">
@@ -122,6 +131,15 @@ function Shell() {
     </Me.Provider>
   );
 }
+
+const Count = ({ n, label, on = false }: { n: number; label: string; on?: boolean }) => (
+  <span
+    className={`grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] text-on-primary ${on ? 'absolute -top-2 -right-2.5' : 'md:ml-auto'}`}
+  >
+    <span aria-hidden>{n > 99 ? '99+' : n}</span>
+    <span className="sr-only">{label}</span>
+  </span>
+);
 
 export function setLook(look: string) {
   localStorage.setItem('look', look);
@@ -164,7 +182,12 @@ const inside = [
   createRoute({ getParentRoute: () => shell, path: '/about/$id', component: Entity }),
   createRoute({ getParentRoute: () => shell, path: '/types', component: Types }),
   createRoute({ getParentRoute: () => shell, path: '/sources', component: Sources }),
-  createRoute({ getParentRoute: () => shell, path: '/people', component: People }),
+  createRoute({
+    getParentRoute: () => shell,
+    path: '/people',
+    component: People,
+    validateSearch: (s: Data) => ({ tab: s.tab as string | undefined }),
+  }),
   createRoute({ getParentRoute: () => shell, path: '/dashboard', component: Dashboard }),
   createRoute({ getParentRoute: () => shell, path: '/account', component: Account }),
 ];

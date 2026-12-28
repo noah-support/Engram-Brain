@@ -409,6 +409,8 @@ export function createApp(p: Parts) {
       await as(c, async (tx) => ({
         ...(await access.me(tx)),
         strong: await access.isStrong(tx),
+        to_decide: await access.countToDecide(tx),
+        unread: await recall.countUnread(tx),
         test_sign_in: await tx.value(
           `select coalesce(value ->> 'kind' = 'password', false) from brainstem.setting where key = 'login'`,
         ),
@@ -422,6 +424,7 @@ export function createApp(p: Parts) {
         look: z.enum(['light', 'dark', 'system']).optional(),
         language: z.string().max(10).optional(),
         motion: z.boolean().optional(),
+        welcomed: z.boolean().optional(),
       }),
     );
     await as(c, (tx) => access.savePreferences(tx, input));
@@ -553,6 +556,7 @@ export function createApp(p: Parts) {
     await as(c, (tx) => access.requestAccess(tx, input.words));
     return c.json({ ok: true }, 201);
   });
+  app.get('/api/region-requests', async (c) => c.json(await as(c, access.regionRequests)));
   app.get('/api/approvals', async (c) => {
     const list = await as(c, access.approvals);
     // Who approves sees what changes, but not the reference to a key.
@@ -720,7 +724,12 @@ export function createApp(p: Parts) {
     app.secret.parse(secret);
     const secretRef = await p.keys.put(input.secret);
     try {
-      return c.json({ id: await as(c, (tx) => connections.add(tx, { ...input, secretRef })) }, 201);
+      const made = await as(c, async (tx) => {
+        const id = await connections.add(tx, { ...input, secretRef });
+        const status = await tx.value('select status from senses.connection where id = $1', [id]);
+        return { id, result: status === 'active' ? 'done' : 'waiting' };
+      });
+      return c.json(made, 201);
     } catch (error) {
       await p.keys.remove(secretRef);
       throw error;

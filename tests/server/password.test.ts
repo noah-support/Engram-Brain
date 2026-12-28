@@ -223,6 +223,8 @@ test('from the server: a code without mail, and the company login ends the test 
     expect(await b.get('/me')).toMatchObject({ name: 'Nora' });
 
     expect((await manage(['login', other.url, 'engram', 'example.com'], 'shh')).code).toBe(0);
+    // With a company login it is no longer a test, so it can never be emptied by mistake.
+    expect((await manage(['may-wipe'])).code).toBe(3);
     expect((await b.api('GET', '/me')).status).toBe(401);
     expect(await s.data.one('select count(*) from barrier.password')).toBe(0);
     expect((await post(b, '/auth/password', { email: 'nora@example.com', password: secret })).status).toBe(
@@ -278,7 +280,7 @@ test('mail goes out through a real connection, and never unencrypted to another 
   }
 });
 
-test('three invented people: two admins and one without rights, but only while there is nobody', async () => {
+test('three invented people: a super admin, an admin and one without rights, but only while there is nobody', async () => {
   const [fresh, folder] = await Promise.all([testServer(), mkdtemp(join(tmpdir(), 'engram-people-'))]);
   const manage = run(fresh.data.name, folder);
   try {
@@ -291,15 +293,32 @@ test('three invented people: two admins and one without rights, but only while t
       'me+bob@example.com',
       'me+eve@example.com',
     ]);
-    const admins = [];
+    const admins: unknown[] = [];
     for (const [email, password] of people) {
       const b = fresh.browser();
       expect((await post(b, '/auth/password', { email, password })).status).toBe(200);
       const code = (await manage(['sign-in-code', email])).out.trim();
       expect((await post(b, '/auth/password/code', { code })).status).toBe(200);
-      admins.push((await b.get('/me')).admin.length > 0);
+      const me = await b.get('/me');
+      admins.push([me.super, me.admin.length > 0]);
     }
-    expect(admins).toEqual([true, true, false]);
+    expect(admins).toEqual([
+      [true, true],
+      [false, true],
+      [false, false],
+    ]);
+    // Another address of the same mailbox may be added later. Somebody else's may not, and the server says why.
+    const tom = fresh.browser();
+    const code = async (email: string) => {
+      await post(tom, '/auth/password/new', { email, name: 'Tom', password: secret });
+      return manage(['sign-in-code', email]);
+    };
+    expect((await code('me+tom@example.com')).out).toMatch(/^\d{6}\n$/);
+    expect((await code('you@example.com')).out).toMatch(/may not sign in/);
+    expect((await manage(['sign-in-code', 'me+nom@example.com'])).out).toMatch(/spelled/);
+    expect((await manage(['may-wipe'])).code).toBe(0);
+    expect((await manage(['super-admin', 'nobody@example.com'])).code).toBe(2);
+    expect((await manage(['super-admin', 'me+bob@example.com'])).code).toBe(0);
     expect(await fresh.browser().get('/setup')).toMatchObject({ needsAdmin: false, password: true });
     expect((await fresh.browser().api('POST', '/setup/check', { code: setupCode })).body.valid).toBe(false);
     expect((await manage(['test-people'])).code).toBe(2);

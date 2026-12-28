@@ -65,12 +65,17 @@ export const approvals = (tx: Tx) =>
   tx.rows(
     `select a.id, a.action, a.reason, a.payload, a.status, a.created_at, a.expires_at, a.needs, a.region_id,
        q.name as asked_by, d.name as decided_by, r.name as region, s.name as person,
-       barrier.can_decide(a) as can_decide, a.requested_by_id = barrier.me() as mine
+       barrier.can_decide(a) as can_decide, barrier.waits_for(a.id) as waits_for, a.requested_by_id = barrier.me() as mine
      from barrier.approval a join barrier.principal q on q.id = a.requested_by_id
      left join barrier.principal d on d.id = a.approved_by_id left join cortex.region r on r.id = a.region_id
      left join barrier.principal s on s.id = coalesce(a.payload ->> 'principal_id', a.payload ->> 'owner_id')::uuid
      order by a.status = 'open' desc, a.created_at desc limit 200`,
   );
+
+/** What still waits for each region, for its owner and for admins. */
+export const regionRequests = (tx: Tx) => tx.rows('select * from barrier.region_requests()');
+export const countToDecide = (tx: Tx) =>
+  tx.value<number>('select count(*)::int from barrier.approval a where barrier.can_decide(a)');
 
 export const audit = (tx: Tx, before: string | null, person: string | null) =>
   tx.rows('select * from barrier.audit_lines($1, $2)', [before, person]);

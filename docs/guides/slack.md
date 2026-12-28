@@ -6,7 +6,7 @@
 > [!IMPORTANT]
 > Engram does not read direct messages, group messages or files in Slack.
 
-You need two Engram admins, an owner for each region, a Slack admin and an API key of an AI provider or a model on your own server. For a first try, follow the [test plan](test-environment.md).
+You need an Engram super admin, or two admins. You also need an owner for each region, a Slack admin and an API key of an AI provider or a model on your own server. For a first try, follow the [test plan](test-environment.md).
 
 ## 1. Make Engram reachable for Slack
 
@@ -20,13 +20,13 @@ Slack sends messages to `https://your-address/hooks/slack`, so Engram needs a pu
 4. Turn on **Delayed Events** under **Event Subscriptions**. Slack then tries again for 24 hours when Engram is down.
 5. Copy the **Bot User OAuth Token** and the **Signing Secret** to Engram, and save.
 
-A second admin approves the connection under **People and access**, **Requests**.
+For a super admin the connection works at once. Otherwise a second admin approves it under **People and access**, **Requests**. The same goes for the AI models and channels below.
 
 ## 3. Choose the AI models
 
-Under **Sources**, **AI models**, a system admin connects a provider: Anthropic, OpenAI, xAI, Groq, your own server, or another provider with an API like the one of OpenAI. Use a key with a spending limit. A second admin approves it.
+Under **Sources**, **AI models**, a system admin connects a provider: Anthropic, OpenAI, xAI, Groq, your own server, or another provider with an API like the one of OpenAI. Use a key with a spending limit.
 
-At the start, all work goes to Anthropic. To change that, choose a provider and model for each of the three kinds of work. Engram tries the model first, and a second admin approves it. Until all three have a connected provider, messages wait.
+At the start, all work goes to Anthropic. To change that, choose a provider and model for each of the three kinds of work. Engram tries the model first. Until all three have a connected provider, messages wait.
 
 A model on the same machine as Engram has the address `http://host.docker.internal:<port>/v1`.
 
@@ -35,7 +35,7 @@ Engram has a monthly limit of its own: $100 at the start, in the setting `ai.mon
 ## 4. Link channels
 
 1. Add the app to each channel, with `/invite @Engram`. Tell the people in a private channel that Engram will read along.
-2. Open Slack under **Sources**. Choose a channel and a region. The owner of the region has to agree.
+2. Open Slack under **Sources**. Choose a channel and a region. The owner of the region has to agree, unless you are a super admin.
 3. Engram reads the last 90 days, and every new message within about 15 minutes.
 
 | Channel | Who sees the facts |

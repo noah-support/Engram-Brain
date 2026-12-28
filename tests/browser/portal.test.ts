@@ -67,6 +67,7 @@ const signIn = async (page: Page, who: string) => {
   await page.getByRole('link', { name: who }).click();
   await page.getByRole('navigation', { name: 'Main' }).waitFor();
 };
+const save2 = (page: Page) => page.getByRole('button', { name: 'Save' }).first().click();
 const save = (page: Page) => page.getByRole('button', { name: 'Save' }).last().click();
 const pick = async (page: Page, label: string, name: string) => {
   await page.getByLabel(label).last().fill(name);
@@ -115,14 +116,47 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await ann.getByRole('button', { name: 'Sales' }).click();
   await pick(ann, 'Owner', 'cas');
   await look(ann, '05-region');
-  await save(ann);
-  await ann.getByText('Sent. Someone else has to agree.').waitFor();
+  await save2(ann);
+  await ann.getByText('Done', { exact: true }).waitFor();
 
-  await cas.getByRole('link', { name: 'People and access' }).click();
-  await cas.getByRole('button', { name: 'Requests (1)' }).click();
-  await look(cas, '06-requests');
-  await cas.getByRole('button', { name: 'Approve' }).click();
-  await cas.getByText('Nothing waits for you.').waitFor();
+  // Bob is an ordinary admin: he cannot make himself owner, sees that it waits, and Ann decides on each request apart.
+  await ann.keyboard.press('Escape');
+  for (const name of ['Legal', 'Support']) {
+    await bob.goto(`${url}/people`);
+    await bob.getByRole('button', { name: 'New region' }).click();
+    await bob.getByLabel('Name', { exact: true }).fill(name);
+    await save(bob);
+    await bob.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await pick(bob, 'Owner', 'bob');
+    await bob.getByLabel('Stand-in (optional)').fill('bob');
+    await bob.getByText('Nobody with this name').waitFor();
+    await bob.getByLabel('Stand-in (optional)').fill('');
+    await save2(bob);
+    await bob.getByText('Not done yet').waitFor();
+    await bob.getByText('Bob Example as owner').waitFor();
+    await bob.getByText(/Ann Example can approve it/).waitFor();
+  }
+  await look(bob, '24-waits');
+  await ann.goto(`${url}/people?tab=requests`);
+  await ann.getByRole('button', { name: 'Requests (2)' }).waitFor();
+  await look(ann, '06-requests');
+  let go = () => {};
+  const held = new Promise<void>((done) => {
+    go = done;
+  });
+  await ann.route('**/api/approvals/*', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await ann.getByRole('button', { name: 'Approve' }).first().click();
+  await expect.poll(() => ann.locator('button:disabled').count()).toBe(1);
+  go();
+  await ann.getByRole('button', { name: 'Requests (1)' }).waitFor();
+  await ann.unroute('**/api/approvals/*');
+  await ann.getByRole('button', { name: 'Refuse' }).click();
+  await ann.getByText('Nothing waits for you.').waitFor();
+
+  await cas.reload();
   await cas.getByRole('link', { name: 'Explore' }).click();
   await cas.getByRole('button', { name: 'New schema' }).click();
   await cas.getByLabel('Name', { exact: true }).fill('Approving a discount');
@@ -150,7 +184,7 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await cas.getByRole('link', { name: 'People and access' }).click();
   await cas.getByRole('button', { name: 'Sales' }).click();
   await pick(cas, 'Person', 'eve');
-  await cas.getByRole('button', { name: 'Save' }).first().click();
+  await save(cas);
   await cas.getByRole('listitem').filter({ hasText: 'Can read' }).waitFor();
   await eve.reload();
   await eve.getByText('needs a yes from Cas').waitFor();
@@ -287,6 +321,9 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await cas.goto(`${url}/account`);
   await cas.getByText('Someone posted a password').waitFor();
   await look(cas, '19-news');
+  await cas.getByRole('button', { name: 'Mark as read' }).click();
+  await expect.poll(() => cas.getByText('New', { exact: true }).count()).toBe(0);
+  expect(await cas.getByRole('button', { name: 'Mark as read' }).count()).toBe(0);
   await eve.goto(`${url}/facts`);
   await eve.getByText('The go-live of Nova').waitFor();
   await look(eve, '20-facts-phone');

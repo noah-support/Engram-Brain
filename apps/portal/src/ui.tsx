@@ -466,9 +466,12 @@ export function PersonPicker({
   hint,
   value,
   onChange,
+  except,
 }: {
   label: string;
   hint?: string;
+  /** Someone who cannot be chosen here. */
+  except?: string | null;
   value: { id: string; name: string } | null;
   onChange: (p: { id: string; name: string } | null) => void;
 }) {
@@ -496,24 +499,28 @@ export function PersonPicker({
       <Input label={label} hint={hint} value={search} onChange={setSearch} placeholder={t('Type a name')} />
       {found.data && (
         <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border">
-          {found.data.length === 0 && <li className="px-3 py-2 text-muted">{t('Nobody with this name')}</li>}
-          {found.data.map((p: Data) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover"
-                onClick={() => {
-                  onChange(p);
-                  setSearch('');
-                }}
-              >
-                <Avatar name={p.name} size={28} />
-                <span className="truncate">
-                  {p.name} <span className="text-muted">{p.email}</span>
-                </span>
-              </button>
-            </li>
-          ))}
+          {found.data.every((p: Data) => p.id === except) && (
+            <li className="px-3 py-2 text-muted">{t('Nobody with this name')}</li>
+          )}
+          {found.data
+            .filter((p: Data) => p.id !== except)
+            .map((p: Data) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover"
+                  onClick={() => {
+                    onChange(p);
+                    setSearch('');
+                  }}
+                >
+                  <Avatar name={p.name} size={28} />
+                  <span className="truncate">
+                    {p.name} <span className="text-muted">{p.email}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
         </ul>
       )}
     </div>

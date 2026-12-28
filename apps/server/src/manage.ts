@@ -153,7 +153,8 @@ switch (command) {
       email: args.length ? `${box}+${name.toLowerCase()}@${domain}` : `${name.toLowerCase()}@${domain}`,
       password: newCode(),
     }));
-    const allowed = Allowed.safeParse(people.map((p) => p.email));
+    // You may add more people later: with your address any other plus address, and otherwise the whole domain.
+    const allowed = Allowed.safeParse(args.length ? [mailbox, ...people.map((p) => p.email)] : [domain]);
     if (!allowed.success || args.length > 1 || box!.includes('+')) {
       console.error('Use: test-people [your own email address]');
       process.exit(2);
@@ -178,13 +179,16 @@ switch (command) {
           stored[i]!.salt,
           stored[i]!.hash,
         ]);
-        // Ann and Bob are admins, because risky actions need two. Eve has no rights at all.
-        if (i < 2)
-          await ask(
-            `insert into barrier.principal_role select $1, id from barrier.role
-              where kind in ('system_admin', 'access_admin', 'connection_admin', 'security_officer')`,
-            [id],
-          );
+        // Ann is the super admin. Bob is an admin who needs a second person. Eve has no rights at all.
+        const kinds = [
+          ['super_admin'],
+          ['system_admin', 'access_admin', 'connection_admin', 'security_officer'],
+          [],
+        ][i]!;
+        await ask(
+          'insert into barrier.principal_role select $1, id from barrier.role where kind = any ($2)',
+          [id, kinds],
+        );
       }
       await ask('delete from barrier.setup_code where used_at is null');
       await ask(`select barrier.audit('server_test_people', 'principal', null)`);
@@ -196,6 +200,31 @@ switch (command) {
     for (const p of people) console.log(`${p.email}   ${p.password}`);
     console.log('\nWrite these passwords down: they are not shown again. Only use this for testing.');
     console.log(`Make the code for each sign-in with: ./engram sign-in-code ${people[0]!.email}`);
+    break;
+  }
+  case 'super-admin': {
+    // For when the super admin has left, or was blocked.
+    const [made] = await sql(
+      `with x as (insert into barrier.principal_role
+          select p.id, r.id from barrier.principal p, barrier.role r
+          where p.type = 'user' and p.status = 'active' and lower(p.email) = lower($1) and r.kind = 'super_admin'
+          on conflict (principal_id, role_id) do update set role_id = excluded.role_id returning principal_id)
+        select barrier.audit('server_super_admin', 'principal', principal_id) from x`,
+      [args[0] ?? ''],
+    );
+    if (!made) {
+      console.error('Nobody with this address has an active account. Use: super-admin <email address>');
+      process.exit(2);
+    }
+    console.log('Saved. This person is a super admin.');
+    break;
+  }
+  case 'may-wipe': {
+    // Only an installation that still uses the test sign-in, or that nobody set up, can be emptied.
+    const [login] = await sql(
+      `select value is null or value = 'null' or value ->> 'kind' = 'password' as test from brainstem.setting where key = 'login'`,
+    );
+    process.exit(login?.test ? 0 : 3);
     break;
   }
   case 'mail': {
@@ -230,7 +259,12 @@ switch (command) {
       [email],
     );
     if (!open) {
-      console.error('Nobody waits for a code with this address. First fill in the address and password.');
+      const [state] = await sql('select barrier.may_use_password($1) as may', [email]);
+      console.error(
+        state!.may
+          ? 'Nobody waits for a code with this address. Is it spelled the same as in the browser? Fill in the address and password there first. A code works for 10 minutes and once.'
+          : 'This address may not sign in, so no code was made. An admin adds the person first, under People and access, People. Then fill in the address in the browser again.',
+      );
       process.exit(2);
     }
     const code = newSignInCode();
@@ -261,7 +295,7 @@ switch (command) {
   }
   default:
     console.error(
-      'Use: migrate | setup-code | login | test-login | test-people | mail | sign-in-code | directory | counts',
+      'Use: migrate | setup-code | login | test-login | test-people | super-admin | may-wipe | mail | sign-in-code | directory | counts',
     );
     process.exit(2);
 }
