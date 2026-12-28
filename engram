@@ -7,7 +7,12 @@ settings="$data/settings.env"
 
 say() { printf '%s\n' "$@"; }
 stop_with() { printf '%s\n' "$*" >&2; exit 1; }
-compose() { docker compose --env-file "$settings" -f "$here/setup/compose.yaml" "$@"; }
+# Docker prefers a value from the terminal over the saved one, so the saved ones are taken out of its sight.
+compose() {
+  local hide=() name
+  while IFS='=' read -r name _; do hide+=(-u "$name"); done < "$settings"
+  env "${hide[@]}" docker compose --env-file "$settings" -f "$here/setup/compose.yaml" "$@"
+}
 manage() { compose run --rm --no-deps -T migrate node apps/server/src/manage.ts "$@" 2> >(grep -v Container >&2); }
 need_install() { [ -f "$settings" ] || stop_with "Engram is not installed yet. Run: ./engram install"; }
 setting() { sed -n "s/^$1=//p" "$settings"; }
