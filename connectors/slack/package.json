@@ -1,0 +1,13 @@
+{
+  "name": "@engram/connector-slack",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@engram/connector-kit": "workspace:^",
+    "zod": "4.6.7"
+  }
+}

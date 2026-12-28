@@ -6,27 +6,36 @@ Engram Brain turns the messages, documents and records of a company into knowled
 
 ![A page in the portal: text in which every statement has a numbered source](docs/images/portal-preview.png)
 
-*Design preview with invented data. The portal is not built yet.*
+*Design preview with invented data. The portal exists, but cannot write pages like this one yet.*
 
 ## Status
 
-**In development. You cannot install it yet.**
+**In development. You can install it and connect a Slack test workspace with invented messages. Do not use it with real company data.**
 
 | Part | State |
 | --- | --- |
-| Design of the portal | Clickable prototype |
-| Base: database, sign-in, permissions, portal | Next |
-| First source: Slack | Planned |
-| HubSpot, and settling conflicts between sources | Planned |
+| Installation, backup and restore | Works, for testing |
+| Base: company login, regions, permissions, schemas, audit log, portal | Works, for testing |
+| First source: Slack, with facts that lead back to the message | Built, not tested yet with a real workspace or a real AI model |
+| Search in facts, joining two names, correcting a wrong name | Works, for testing |
+| HubSpot, and settling conflicts between sources | Next |
 | Text that Engram writes itself | Planned |
 | Access for AI agents through MCP and a web API | Planned |
 | More apps, and the first public release | Planned |
 
-This table only says “works” when something works.
+This table only says “works” when something works. What is missing is in the [to-do list](docs/ROADMAP.md).
 
 ## Quick start
 
-Coming with the alpha. It will be one command on your own server. The only requirement will be Docker, and you do the rest of the setup in your browser.
+You need Docker and git. This installs Engram on your own computer, at `http://localhost:8080`:
+
+```sh
+git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain && ./engram install
+```
+
+It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. You need a company login that supports OpenID Connect, such as Google Workspace or Microsoft Entra ID.
+
+The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates. The [Slack guide](docs/guides/slack.md) covers the first app and the AI models. The [test plan](docs/guides/test-environment.md) sets up a safe place to try everything.
 
 ## How it works
 
@@ -61,18 +70,18 @@ These are rules for the design. They will be tested before every release.
 
 ## Connect your apps and agents
 
-None of these connections work yet. They are planned in this order:
+Slack is built. The others are planned in this order:
 
-1. Slack
+1. Slack ([set it up](docs/guides/slack.md))
 2. HubSpot
 3. Claude, ChatGPT, Cursor and other AI tools through MCP, and your own software through a web API
 4. Google Workspace, Notion and other apps
 
-An admin will link each part of an app, such as a channel, a folder or an API route, to the areas of the company that may use it. A part without a link is not read.
+An admin links each part of an app, such as a channel, a folder or an API route, to the areas of the company that may use it. A part without a link is not read.
 
 ## Become a contributor
 
-Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. A guide for building connectors follows with the Slack connector.
+Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. The [connector guide](docs/connectors/BUILDING.md) shows how to add an app.
 
 ## Become a partner company
 

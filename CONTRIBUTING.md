@@ -7,7 +7,7 @@ Thank you for helping. Engram Brain is in an early stage, so the most useful con
 - Bug reports with steps to reproduce them.
 - Improvements to the documentation, especially where something was unclear to you.
 - Test cases: a message or record, and what should be learned from it. Use invented data only.
-- Connectors for other apps, once the connector guide is published.
+- Connectors for other apps. Follow the [connector guide](docs/connectors/BUILDING.md).
 
 Please open an issue before you start on something large. That way nobody builds the same thing twice, and you know beforehand whether it fits.
 
@@ -17,7 +17,18 @@ Do not put real messages, names of clients, keys or passwords in an issue, a tes
 
 ## Set up the code
 
-There is no application code to run yet. The steps will appear here together with the first code.
+You need Node 24, pnpm 8 and Docker.
+
+```sh
+pnpm install
+pnpm dev:db                           # a test database in Docker
+pnpm --filter @engram/portal build    # the browser test needs it
+pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test
+```
+
+`./tests/install.sh` makes a real installation in Docker, restores a backup and removes everything again. It takes a few minutes.
+
+[AGENTS.md](AGENTS.md) shows where everything is and which rules never bend. The large choices are in [docs/decisions](docs/decisions/README.md).
 
 ## Send in a change
 

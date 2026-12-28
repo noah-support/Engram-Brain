@@ -1,0 +1,200 @@
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Navigate,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { Boxes, LayoutDashboard, Library, Lightbulb, Plug, Users } from 'lucide-react';
+import { createContext, StrictMode, useContext, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ApiError, type Data, get, t } from './api.ts';
+import { Account } from './pages/account.tsx';
+import { Dashboard } from './pages/dashboard.tsx';
+import { Explore } from './pages/explore.tsx';
+import { Entity, Facts } from './pages/facts.tsx';
+import { People } from './pages/people.tsx';
+import { Schema } from './pages/schema.tsx';
+import { Sources } from './pages/sources.tsx';
+import { Setup, SignIn, Status, Welcome } from './pages/start.tsx';
+import { Types } from './pages/types.tsx';
+import './styles.css';
+import { Avatar, Problem, Toasts } from './ui.tsx';
+
+const Me = createContext<Data>(null);
+export const useMe = () => useContext(Me);
+export const Logo = ({ size = 27 }: { size?: number }) => (
+  <svg
+    viewBox="0 0 32 32"
+    width={size}
+    height={size}
+    aria-hidden
+    fill="none"
+    stroke="var(--primary)"
+    strokeWidth="3.4"
+    strokeLinecap="round"
+  >
+    <path d="M25.2 6.8A13 13 0 1 0 25.2 25.2A3 3 0 0 0 20.95 20.95A7 7 0 1 1 20.95 11.05" />
+  </svg>
+);
+
+function Shell() {
+  const me = useQuery({ ...get('/me'), retry: false, staleTime: 30_000 });
+  const setup = useQuery({
+    ...get('/setup'),
+    enabled: me.error instanceof ApiError && me.error.status === 401,
+  });
+  useEffect(() => {
+    const look = me.data?.preferences?.look;
+    if (look && look !== localStorage.getItem('look')) setLook(look);
+  }, [me.data]);
+  if (me.error instanceof ApiError && me.error.status === 401) {
+    if (!setup.data) return null;
+    return (
+      <Navigate
+        to={setup.data.needsAdmin ? '/setup' : '/sign-in'}
+        search={setup.data.needsAdmin ? {} : { back: location.pathname }}
+      />
+    );
+  }
+  if (me.error)
+    return (
+      <div className="p-10">
+        <Problem error={me.error} again={() => me.refetch()} />
+      </div>
+    );
+  if (!me.data) return null;
+  const admin: string[] = me.data.admin;
+  const leads = admin.length > 0 || me.data.owns.length > 0;
+  const links = [
+    { to: '/explore', text: t('Explore'), Icon: Library, show: true },
+    { to: '/facts', text: t('Facts'), Icon: Lightbulb, show: true },
+    { to: '/types', text: t('Types'), Icon: Boxes, show: true },
+    { to: '/dashboard', text: t('Dashboard'), Icon: LayoutDashboard, show: leads },
+    { to: '/sources', text: t('Sources'), Icon: Plug, show: admin.includes('connection_admin') },
+    { to: '/people', text: t('People and access'), Icon: Users, show: true },
+  ] as const;
+  const item =
+    'flex items-center gap-3 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-hover hover:text-foreground aria-[current=page]:bg-soft aria-[current=page]:text-primary max-md:flex-1 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:text-[11px] h-[42px] max-md:h-13';
+  return (
+    <Me.Provider value={me.data}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3">
+        {t('Go to the content')}
+      </a>
+      <div className="grid h-full max-md:grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[224px_minmax(0,1fr)]">
+        <nav
+          aria-label={t('Main')}
+          className="flex gap-0.5 border-border bg-card max-md:order-2 max-md:border-t max-md:p-1 md:flex-col md:border-r md:px-3 md:py-4"
+        >
+          <Link
+            to="/explore"
+            className="mb-4 flex items-center gap-2.5 px-2.5 py-1 font-read text-[21px] font-medium max-md:hidden"
+          >
+            <Logo />
+            Engram
+          </Link>
+          {links
+            .filter((l) => l.show)
+            .map(({ to, text, Icon }) => (
+              <Link key={to} to={to} className={item}>
+                <Icon size={19} aria-hidden />
+                <span className="max-w-full truncate">{text}</span>
+              </Link>
+            ))}
+          <Link to="/account" className={`${item} md:mt-auto md:h-14`}>
+            <Avatar name={me.data.name} size={30} />
+            <span className="max-w-full truncate max-md:hidden">{me.data.name}</span>
+            <span className="md:hidden">{t('You')}</span>
+          </Link>
+        </nav>
+        <main id="main" tabIndex={-1} className="overflow-y-auto outline-none">
+          <Outlet />
+        </main>
+      </div>
+    </Me.Provider>
+  );
+}
+
+export function setLook(look: string) {
+  localStorage.setItem('look', look);
+  const dark = look === 'dark' || (look === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+}
+
+const root = createRootRoute({
+  component: () => (
+    <Toasts>
+      <Outlet />
+    </Toasts>
+  ),
+  notFoundComponent: () => (
+    <div className="p-10">
+      <h1>{t('This page does not exist')}</h1>
+      <Link to="/explore" className="mt-4 inline-block text-primary underline">
+        {t('Go to Explore')}
+      </Link>
+    </div>
+  ),
+});
+const shell = createRoute({ getParentRoute: () => root, id: 'shell', component: Shell });
+const inside = [
+  createRoute({ getParentRoute: () => shell, path: '/', component: () => <Navigate to="/explore" /> }),
+  createRoute({ getParentRoute: () => shell, path: '/welcome', component: Welcome }),
+  createRoute({
+    getParentRoute: () => shell,
+    path: '/explore',
+    component: Explore,
+    validateSearch: (s: Data) => ({ region: s.region as string | undefined }),
+  }),
+  createRoute({ getParentRoute: () => shell, path: '/schemas/$id', component: Schema }),
+  createRoute({
+    getParentRoute: () => shell,
+    path: '/facts',
+    component: Facts,
+    validateSearch: (s: Data) => ({ q: s.q as string | undefined }),
+  }),
+  createRoute({ getParentRoute: () => shell, path: '/about/$id', component: Entity }),
+  createRoute({ getParentRoute: () => shell, path: '/types', component: Types }),
+  createRoute({ getParentRoute: () => shell, path: '/sources', component: Sources }),
+  createRoute({ getParentRoute: () => shell, path: '/people', component: People }),
+  createRoute({ getParentRoute: () => shell, path: '/dashboard', component: Dashboard }),
+  createRoute({ getParentRoute: () => shell, path: '/account', component: Account }),
+];
+const outside = [
+  createRoute({ getParentRoute: () => root, path: '/setup', component: Setup }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/sign-in',
+    component: SignIn,
+    validateSearch: (s: Data) => ({
+      problem: s.problem as string | undefined,
+      back: s.back as string | undefined,
+    }),
+  }),
+  createRoute({ getParentRoute: () => root, path: '/status', component: Status }),
+];
+const router = createRouter({ routeTree: root.addChildren([shell.addChildren(inside), ...outside]) });
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+const client = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5000,
+      retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
+    },
+  },
+});
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);
