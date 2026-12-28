@@ -1,0 +1,20 @@
+name: Improve the documentation
+description: Something is unclear, wrong or missing in the text.
+title: "Docs: "
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: docs/guides/install.md
+    validations: { required: true }
+  - type: textarea
+    id: unclear
+    attributes:
+      label: What is unclear, wrong or missing?
+    validations: { required: true }
+  - type: textarea
+    id: better
+    attributes:
+      label: What would be better?

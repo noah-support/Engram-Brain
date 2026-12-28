@@ -1,3 +1,5 @@
+![Engram Brain: one memory to rule them all. The open-source company brain, on your own servers.](docs/brand/banner.png)
+
 # Engram Brain
 
 Engram Brain turns the messages, documents and records of a company into knowledge that people and AI agents can trust. Every fact leads back to its source, and everyone sees only what they are allowed to see.
@@ -81,7 +83,7 @@ An admin links each part of an app, such as a channel, a folder or an API route,
 
 ## Become a contributor
 
-Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. The [connector guide](docs/connectors/BUILDING.md) shows how to add an app.
+Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. Do you have a question or an early idea? Use [Discussions](https://github.com/noah-support/Engram-Brain/discussions). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. The [connector guide](docs/connectors/BUILDING.md) shows how to add an app.
 
 ## Become a partner company
 

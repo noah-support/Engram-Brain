@@ -1,0 +1,39 @@
+name: Become a partner company
+description: Offer setup, hosting, training, support or connectors.
+title: "Partner: "
+labels: [partner]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [PARTNERS.md](https://github.com/noah-support/Engram-Brain/blob/main/PARTNERS.md) first. This page is public, so leave out anything confidential. You can also write to cesar@noah.support.
+  - type: input
+    id: company
+    attributes:
+      label: Company name
+    validations: { required: true }
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      placeholder: https://
+  - type: input
+    id: country
+    attributes:
+      label: Where do you work?
+      placeholder: Belgium and the Netherlands
+  - type: checkboxes
+    id: offer
+    attributes:
+      label: What would you like to offer?
+      options:
+        - label: Setup
+        - label: Hosting and maintenance
+        - label: Training and support
+        - label: Connectors
+        - label: Help with building Engram itself
+  - type: textarea
+    id: about
+    attributes:
+      label: Tell us briefly about your plan
+    validations: { required: true }

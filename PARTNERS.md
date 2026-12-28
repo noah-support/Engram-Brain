@@ -15,7 +15,7 @@ The connector kit is planned under a more permissive licence, Apache-2.0, so tha
 
 ## Getting listed
 
-There is no partner list yet, and the conditions for it still have to be decided. If you are interested, open an issue with the title "Partner: your company name" and tell us briefly what you would like to offer. Issues are public, so leave out anything confidential.
+There is no partner list yet, and the conditions for it still have to be decided. If you are interested, fill in the [partner form](https://github.com/noah-support/Engram-Brain/issues/new?template=6-partner.yml) and tell us briefly what you would like to offer. Issues are public, so leave out anything confidential.
 
 ## What a partner may not claim
 

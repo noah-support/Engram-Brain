@@ -1,0 +1,14 @@
+body:
+  - type: markdown
+    attributes:
+      value: An idea does not have to be finished. When it is clear enough to build, we turn it into an issue.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations: { required: true }
+  - type: textarea
+    id: who
+    attributes:
+      label: Who would it help, and with what?
+    validations: { required: true }

@@ -1,0 +1,44 @@
+name: Request or build a connector
+description: Connect another app to Engram.
+title: "Connector: "
+labels: [connector, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Slack is built and HubSpot is next. The [connector guide](https://github.com/noah-support/Engram-Brain/blob/main/docs/connectors/BUILDING.md) explains every step.
+  - type: input
+    id: app
+    attributes:
+      label: Which app?
+    validations: { required: true }
+  - type: dropdown
+    id: role
+    attributes:
+      label: What would you like to do?
+      options:
+        - I want to use it
+        - I want to build it
+        - I can help test it
+    validations: { required: true }
+  - type: textarea
+    id: knowledge
+    attributes:
+      label: Which knowledge lives in this app?
+      description: For example, agreements with clients or how a task is done.
+    validations: { required: true }
+  - type: input
+    id: api
+    attributes:
+      label: Official API documentation
+      placeholder: https://
+    validations: { required: true }
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Check
+      description: A connector needs all three. Leave a box empty if you do not know.
+      options:
+        - label: The app has an official API.
+        - label: Its terms allow this use.
+        - label: An app can get rights to read only.

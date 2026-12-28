@@ -1,0 +1,14 @@
+body:
+  - type: markdown
+    attributes:
+      value: Show what you made or learned with Engram. Use invented data in text and in screenshots.
+  - type: textarea
+    id: show
+    attributes:
+      label: What do you want to show?
+    validations: { required: true }
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      placeholder: https://

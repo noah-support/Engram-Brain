@@ -1,0 +1,18 @@
+body:
+  - type: markdown
+    attributes:
+      value: Everything here is public. Leave out real company data, keys and passwords.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations: { required: true }
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you try already?
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup, if it matters
+      placeholder: Ubuntu 24.04, Docker 29, sign-in with Google Workspace
