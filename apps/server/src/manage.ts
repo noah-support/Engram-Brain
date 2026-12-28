@@ -1,7 +1,16 @@
 // Commands for the person who runs the server. Used by the "engram" command of the installation.
 import { randomInt } from 'node:crypto';
 import { text as input } from 'node:stream/consumers';
-import { discover, hash, LoginSettings } from '@engram/barrier';
+import {
+  Allowed,
+  discover,
+  hash,
+  hashCode,
+  LoginSettings,
+  MailSettings,
+  mailer,
+  newSignInCode,
+} from '@engram/barrier';
 import { databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
 import pg from 'pg';
 
@@ -95,8 +104,73 @@ switch (command) {
       [JSON.stringify(value)],
     );
     // The new login can give people another ID. They are recognised once by their address again.
-    await sql(`update barrier.principal set login_ref = null where type = 'user'`);
+    // Passwords were only for testing, so they and everybody who came in with one are out.
+    await sql(`with p as (delete from barrier.password), t as (delete from barrier.sign_in_try),
+      s as (update barrier.session set revoked_at = now() where method = 'password' and revoked_at is null)
+      update barrier.principal set login_ref = null where type = 'user'`);
     console.log('Saved. People can sign in with the new login.');
+    break;
+  }
+  case 'test-login': {
+    // Signing in with a password and a code, for testing. The company login no longer works after this.
+    const allowed = Allowed.safeParse(args);
+    if (!allowed.success) {
+      console.error(allowed.error.issues[0]?.message);
+      console.error('Use: test-login <address or domain...>');
+      process.exit(2);
+    }
+    await sql(
+      `with s as (update brainstem.setting set value = $1, changed_at = now() where key = 'login' returning key),
+        x as (update barrier.session set revoked_at = now() where revoked_at is null),
+        p as (update barrier.principal set login_ref = null where type = 'user')
+      select barrier.audit('server_test_login', 'setting', null) from s`,
+      [JSON.stringify({ kind: 'password', allowed: allowed.data })],
+    );
+    console.log('Saved. Everyone signs in again, with a password and a code. Only use this for testing.');
+    break;
+  }
+  case 'mail': {
+    const [host, port, from, user = ''] = args;
+    const s = MailSettings.safeParse({ host, port, from, user });
+    if (!s.success) {
+      console.error('Use: mail <server> <port> <from address> [user name] < password.txt');
+      process.exit(2);
+    }
+    const password = user ? (await input(process.stdin)).trim() : '';
+    await mailer(s.data, password)
+      .check()
+      .catch(() => {
+        console.error('The mail server does not accept this. Nothing changed.');
+        process.exit(1);
+      });
+    const keys = new FileKeyStore(config.keyFolder, config.secret('master_key'));
+    await sql(
+      `with s as (update brainstem.setting set value = $1, changed_at = now() where key = 'mail' returning key)
+      select barrier.audit('server_mail', 'setting', null) from s`,
+      [JSON.stringify({ ...s.data, secretRef: password ? await keys.put(password) : undefined })],
+    );
+    console.log('Saved. Codes now go by mail.');
+    break;
+  }
+  case 'sign-in-code': {
+    // For when there is no mail server. Only the hash of a code is stored, so this makes a new one.
+    const [email = ''] = args;
+    const [open] = await sql(
+      `select token_hash from barrier.sign_in_try where email = lower($1) and used_at is null and wrong < 5
+        and expires_at > now() order by created_at desc limit 1`,
+      [email],
+    );
+    if (!open) {
+      console.error('Nobody waits for a code with this address. First fill in the address and password.');
+      process.exit(2);
+    }
+    const code = newSignInCode();
+    await sql(
+      `with t as (update barrier.sign_in_try set code_hash = $2 where token_hash = $1 returning token_hash)
+      select barrier.audit('server_sign_in_code', 'sign_in_try', null) from t`,
+      [open.token_hash, hashCode(open.token_hash, code)],
+    );
+    console.log(code);
     break;
   }
   case 'counts': {
@@ -117,6 +191,8 @@ switch (command) {
     break;
   }
   default:
-    console.error('Use: migrate | setup-code | login | directory | counts');
+    console.error(
+      'Use: migrate | setup-code | login | test-login | mail | sign-in-code | directory | counts',
+    );
     process.exit(2);
 }

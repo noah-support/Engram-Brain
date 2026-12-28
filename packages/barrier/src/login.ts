@@ -34,9 +34,14 @@ interface Trip {
 }
 
 export const hash = (value: string) => createHash('sha256').update(value).digest();
+/** Belongs to one try to sign in, so the same code is of no use in another. */
+export const hashCode = (tried: Buffer, code: string) => hash(`${tried.toString('hex')}|${code}`);
 export const newToken = () => randomBytes(32).toString('base64url');
 
 export class LoginError extends Error {}
+
+/** Only a path on this server, so that nobody can send people elsewhere after signing in. */
+export const safePath = (path?: string) => (path && /^\/(?![/\\])[^\s\\]*$/.test(path) ? path : '/');
 
 const twoFactors = ['mfa', 'hwk', 'otp', 'fpt', 'face', 'swk', 'sms'];
 const isLocal = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
@@ -77,7 +82,7 @@ export class Login {
     const value = await this.#db.as({}, (tx) =>
       tx.value(`select value from brainstem.setting where key = 'login'`),
     );
-    return value ? LoginSettings.parse(value) : null;
+    return value && value.kind !== 'password' ? LoginSettings.parse(value) : null;
   }
 
   async #configuration(s: LoginSettings) {
@@ -96,8 +101,7 @@ export class Login {
     const s = await this.settings();
     if (!s) throw new LoginError('The company login is not connected yet');
     const config = await this.#configuration(s);
-    // Only a path on this server, so that nobody can send people elsewhere after signing in.
-    const back = options.back && /^\/(?![/\\])[^\s\\]*$/.test(options.back) ? options.back : '/';
+    const back = safePath(options.back);
     const trip: Trip = {
       state: oidc.randomState(),
       nonce: oidc.randomNonce(),
@@ -153,11 +157,42 @@ export class Login {
     if (trip.strong && s.requireSecondFactor && !factors.some((f) => twoFactors.includes(String(f))))
       throw new LoginError('The company login did not confirm a second factor');
 
-    const token = newToken();
     const name =
       typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : email.split('@')[0]!;
     // An issuer gives every person an ID that never changes. An address can go to someone else later.
-    const ref = `${claims.iss}|${claims.sub}`;
+    const done = await this.#open(
+      { ref: `${claims.iss}|${claims.sub}`, email, name, how: 'oidc', device },
+      { strong: trip.strong, setupCode: trip.code },
+    );
+    return { ...done, back: trip.back };
+  }
+
+  /** The last step with a password: the code that was sent. It proves that the mailbox is theirs. */
+  async finishWithCode(
+    tryToken: string,
+    code: string,
+    device: string,
+    setupCode?: string,
+  ): Promise<{ token: string; hours: number }> {
+    const tried = hash(tryToken);
+    const found = await this.#db.as({}, (tx) =>
+      tx.one('select * from barrier.use_code($1, $2)', [tried, hashCode(tried, code)]),
+    );
+    if (!found) throw new LoginError('This code is not right, or too old');
+    const email: string = found.email;
+    // Password and code are two factors, and both are fresh.
+    return this.#open(
+      { ref: `password|${email}`, email, name: found.name ?? email.split('@')[0]!, how: 'password', device },
+      { strong: true, setupCode },
+    );
+  }
+
+  /** Opens a session for someone who has proved who they are. */
+  async #open(
+    person: { ref: string; email: string; name: string; how: 'oidc' | 'password'; device: string },
+    options: { strong: boolean; setupCode?: string },
+  ): Promise<{ token: string; hours: number }> {
+    const token = newToken();
     const { hours, sessionId, principalId } = await this.#db.as({}, async (tx) => {
       const hours = await tx.value<number>(`select value from brainstem.setting where key = 'session.hours'`);
       const hasDirectory = await tx.value<boolean>(
@@ -165,7 +200,16 @@ export class Login {
       );
       const sessionId = await tx.value<string | null>(
         'select barrier.sign_in($1, $2, $3, $4, $5, $6, $7, $8)',
-        [ref, email, name, hash(token), 'oidc', device.slice(0, 200), hours, !hasDirectory || !!trip.code],
+        [
+          person.ref,
+          person.email,
+          person.name,
+          hash(token),
+          person.how,
+          person.device.slice(0, 200),
+          hours,
+          !hasDirectory || !!options.setupCode,
+        ],
       );
       const found = sessionId
         ? await tx.one('select principal_id from barrier.session_of($1)', [hash(token)])
@@ -175,12 +219,12 @@ export class Login {
     if (!sessionId || !principalId)
       throw new LoginError('You do not have an account here yet. Ask your admin.');
     const who: Who = { principalId, sessionId };
-    if (trip.code)
-      await this.#db.as(who, (tx) => tx.rows('select barrier.first_admin($1)', [hash(trip.code!)]));
+    if (options.setupCode)
+      await this.#db.as(who, (tx) => tx.rows('select barrier.first_admin($1)', [hash(options.setupCode!)]));
     // The first admin has just proved who they are, with the code of the server on top.
-    if (trip.strong || trip.code)
+    if (options.strong || options.setupCode)
       await this.#db.as(who, (tx) => tx.rows('select barrier.mark_strong($1, 30)', [sessionId]));
-    return { token, back: trip.back, hours };
+    return { token, hours };
   }
 
   async who(token: string | undefined): Promise<{ principalId: string; sessionId: string } | null> {

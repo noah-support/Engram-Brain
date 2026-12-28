@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../../apps/server/src/app.ts';
 import slack from '../../connectors/slack/src/index.ts';
-import { hash, Login } from '../../packages/barrier/src/index.ts';
+import { hash, Login, PasswordLogin } from '../../packages/barrier/src/index.ts';
 import { createLog, Database, FileKeyStore } from '../../packages/brainstem/src/index.ts';
 import { registry, Thalamus } from '../../packages/senses/src/index.ts';
 import { companyLogin } from './company-login.ts';
@@ -24,7 +24,19 @@ export async function testServer(url = 'http://localhost:8080', fetcher?: typeof
   const masterKey = 'a-master-key-for-tests-only-123456789';
   const keys = new FileKeyStore(folder, masterKey);
   const login = new Login({ db, keys, url, masterKey });
+  /** The mails that would have been sent. */
+  const mails: { to: string; text: string }[] = [];
+  const passwords = new PasswordLogin({
+    db,
+    keys,
+    masterKey,
+    product: 'Engram',
+    send: async (to, _, text) => {
+      mails.push({ to, text });
+    },
+  });
   const app = createApp({
+    passwords,
     db,
     directoryDb,
     keys,
@@ -40,12 +52,16 @@ export async function testServer(url = 'http://localhost:8080', fetcher?: typeof
     [hash(setupCode)],
   );
 
+  let visitors = 0;
   function browser() {
+    // Each browser is another visitor, also for the limits.
+    const from = `test-${++visitors}`;
     const jar = new Map<string, string>();
     async function go(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
       const response = await app.request(url + path, {
         method,
         headers: {
+          'x-real-ip': from,
           cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
           ...(method === 'GET' ? {} : { origin: url, 'content-type': 'application/json' }),
           ...headers,
@@ -109,6 +125,7 @@ export async function testServer(url = 'http://localhost:8080', fetcher?: typeof
     app,
     browser,
     install,
+    mails,
     keys,
     async stop() {
       await Promise.all([db.close(), directoryDb.close(), intakeDb.close(), company.stop()]);

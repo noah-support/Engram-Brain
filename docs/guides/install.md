@@ -30,6 +30,27 @@ ENGRAM_URL=https://engram.example.com ENGRAM_TUNNEL=1 ./engram install
 
 Engram then listens only on this computer, at `http://localhost:8080`. Point the tunnel there. `./engram address https://...` changes the address later.
 
+## Sign in without a company login, for testing
+
+During the setup you can choose **None yet: email, password and a code**. Fill in who may sign in: whole addresses, or the email domain of your company.
+
+> [!WARNING]
+> This is for testing with invented data. Connect your company login before you use real data.
+
+Codes go by mail if you fill in a mail server. Without one, you make a code on the server each time someone waits for one:
+
+```sh
+./engram sign-in-code ann@example.com
+```
+
+| What | Command |
+| --- | --- |
+| Connect or change the mail server | `./engram mail smtp.example.com 587 engram@example.com <user name> < password.txt` |
+| Change who may sign in, or switch to the test sign-in | `./engram test-login example.com guest@elsewhere.com` |
+| Connect the company login, and delete all passwords | `./engram login <address> <client ID> example.com < client-secret.txt` |
+
+`test-login` signs everyone out. Delete `password.txt` and `client-secret.txt` afterwards.
+
 ## Company directory
 
 Engram blocks people who leave as soon as your directory says so. Choose one:
