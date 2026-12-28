@@ -1,0 +1,67 @@
+name: Something does not work
+description: Report a bug, with the steps to repeat it.
+title: "Bug: "
+labels: [bug, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Everything here is public, so use invented data only.
+        Can this bug show someone information they may not see? Then [report it privately](https://github.com/noah-support/Engram-Brain/security/advisories/new).
+  - type: textarea
+    id: happened
+    attributes:
+      label: What went wrong?
+      description: Say what happened, and what you expected.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we repeat it?
+      placeholder: |
+        1. Go to ...
+        2. Click on ...
+        3. See ...
+    validations: { required: true }
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it about?
+      options:
+        - Installation, backup or update
+        - Sign-in or company directory
+        - Regions and permissions
+        - Portal
+        - Slack or another connector
+        - Reading messages and finding facts
+        - Search
+        - Documentation
+        - I do not know
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Run `git rev-parse --short HEAD` in the folder of Engram.
+      placeholder: e79d99b
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Ubuntu 24.04, Docker 29, Firefox
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove names, addresses and keys first.
+      render: text
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Before you send
+      options:
+        - label: This contains no real company data, names, keys or passwords.
+          required: true
+        - label: I searched the existing issues first.
+          required: true

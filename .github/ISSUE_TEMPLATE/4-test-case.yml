@@ -1,0 +1,40 @@
+name: Add a test case
+description: Give a message, and say what Engram should learn from it. No code needed.
+title: "Test case: "
+labels: [test case, good first issue]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Test cases show whether the AI reads well. Invent everything: people, companies and facts. See the [test sets](https://github.com/noah-support/Engram-Brain/blob/main/tests/sets/README.md) for examples.
+  - type: textarea
+    id: message
+    attributes:
+      label: The message
+      placeholder: Nova belongs to Alderbrook, not to Finch & Co.
+    validations: { required: true }
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: English
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should Engram learn?
+      description: Write “nothing” if the message holds no knowledge.
+      placeholder: The project Nova belongs to the client Alderbrook.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this a good test?
+      placeholder: The message corrects an earlier mistake.
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Before you send
+      options:
+        - label: Everything in this test case is invented.
+          required: true

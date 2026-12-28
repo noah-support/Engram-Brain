@@ -9,6 +9,8 @@ Thank you for helping. Engram Brain is in an early stage, so the most useful con
 - Test cases: a message or record, and what should be learned from it. Use invented data only.
 - Connectors for other apps. Follow the [connector guide](docs/connectors/BUILDING.md).
 
+Ask questions and share early ideas in [Discussions](https://github.com/noah-support/Engram-Brain/discussions). Use an [issue](https://github.com/noah-support/Engram-Brain/issues/new/choose) for a bug or a clear proposal. There is a form for each kind.
+
 Please open an issue before you start on something large. That way nobody builds the same thing twice, and you know beforehand whether it fits.
 
 ## Never include real company data

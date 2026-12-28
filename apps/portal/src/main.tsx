@@ -37,7 +37,7 @@ export const Logo = ({ size = 27 }: { size?: number }) => (
     strokeWidth="3.4"
     strokeLinecap="round"
   >
-    <path d="M25.2 6.8A13 13 0 1 0 25.2 25.2A3 3 0 0 0 20.95 20.95A7 7 0 1 1 20.95 11.05" />
+    <path d="M9.5 16H27.5A11.5 11.5 0 1 0 23.2 25" />
   </svg>
 );
 

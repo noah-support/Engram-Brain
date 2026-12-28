@@ -1,0 +1,42 @@
+name: Propose an improvement
+description: Suggest a change or a new feature.
+title: "Improvement: "
+labels: [enhancement, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [to-do list](https://github.com/noah-support/Engram-Brain/blob/main/docs/ROADMAP.md) shows what is already planned. Is your idea still open? Start in [Discussions](https://github.com/noah-support/Engram-Brain/discussions/categories/ideas).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: Who has this problem, and when?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+    validations: { required: true }
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else did you consider?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The rules that never bend
+      description: A proposal that breaks one of these cannot be accepted.
+      options:
+        - label: Only code decides what is true and who may see it, never an AI model.
+          required: true
+        - label: Engram does not judge people.
+          required: true
+        - label: Engram only reads connected apps. It never changes anything in them.
+          required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Do you want to help?
+      options:
+        - label: I would like to build this myself.
