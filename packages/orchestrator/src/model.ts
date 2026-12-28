@@ -220,23 +220,33 @@ export function models(options: {
 function plain(error: unknown) {
   const e = error as { statusCode?: number; lastError?: { statusCode?: number } };
   const status = e.statusCode ?? e.lastError?.statusCode;
+  // Anthropic answers 400 for this, as if the question were wrong. Only this fixed code leaves here, never the words.
+  const empty =
+    status === 402 ||
+    (status === 400 && /credit balance|usage limit|spend(ing)? limit/i.test(providerWords(error) ?? ''));
   return Object.assign(
     new Error(status ? `The AI provider answered ${status}` : 'The AI provider cannot be reached'),
-    { name: 'ProviderError', status },
+    { name: 'ProviderError', status, ...(empty ? { code: 'no_credit' } : {}) },
   );
+}
+
+function providerWords(error: unknown): string | undefined {
+  const e = error as { responseBody?: string; lastError?: { responseBody?: string } };
+  try {
+    const body = JSON.parse(e.responseBody ?? e.lastError?.responseBody ?? '');
+    const message = body.error?.message ?? body.message ?? body.error;
+    return typeof message === 'string' ? message : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the provider said, without anything that looks like a key. */
 function reasonOf(error: unknown, access?: Access): string | undefined {
-  const e = error as { responseBody?: string; lastError?: { responseBody?: string } };
-  let message: unknown;
-  try {
-    const body = JSON.parse(e.responseBody ?? e.lastError?.responseBody ?? '');
-    message = body.error?.message ?? body.message ?? body.error;
-  } catch {}
-  if (typeof message !== 'string') return undefined;
+  let message = providerWords(error);
+  if (!message) return undefined;
   if (access?.apiKey) message = message.replaceAll(access.apiKey, '…');
-  return (message as string)
+  return message
     .replace(/\b(sk|gsk|xai|key)[-_][\w*.-]{4,}/gi, '…')
     .replace(/\s+/g, ' ')
     .trim()

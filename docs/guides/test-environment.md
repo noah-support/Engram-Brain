@@ -107,7 +107,7 @@ The admin pages ask for the password and a code again after half an hour. To get
 1. As Ann, open **Sources**, **AI models**, and connect your provider.
 2. For Anthropic you are done, and the prices can stay empty. For another provider, such as OpenRouter, choose a model for each of the three kinds of work.
 
-**Check:** the provider says **Connected**, and the line about waiting messages is gone. When you open the provider, you see the start and the end of the key.
+**Check:** the provider says **Connected**, and the line about waiting messages is gone. When you open the provider, you see the start and the end of the key. `./engram check-ai` says **works** for all three kinds of work.
 
 ## 6. Practise without Slack
 
@@ -204,7 +204,8 @@ docker compose --env-file data/settings.env -f setup/compose.yaml down -v
 | Something does not happen after you save | Look for “Waits for approval” at the region, or under **Requests**. It says who can approve it |
 | Slack does not accept the address | Is the tunnel open? Does `https://<your-ngrok-address>/status` work on your phone? |
 | Slack stays on “Waits for a second admin” | Bob connected it. Ann approves it under **People and access**, **Requests** |
-| Messages stay on “waiting” | Wait 15 minutes. Then check **AI models** and `./engram logs worker` |
+| A practice message says that the AI provider did not answer | The reason is below it. `./engram check-ai` asks again, for each kind of work |
+| Messages stay on “waiting” | Wait 15 minutes. Then run `./engram check-ai` |
 | “The provider refused this model (400)” | Read what the provider says behind it. Often the account has no credit |
 | “The provider refused this model (404)” | The name of the model is not exactly right |
 | “The provider refused this model (401)” | The key is wrong or has no credit |

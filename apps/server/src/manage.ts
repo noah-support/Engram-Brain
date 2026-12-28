@@ -206,7 +206,8 @@ switch (command) {
   case 'practice': {
     const db = new Database(owner, { max: 2 });
     try {
-      process.exitCode = (await practice(db, args, console.log)) ? 0 : 2;
+      // The engram command asks the provider for the reason after a 4.
+      process.exitCode = { done: 0, stopped: 2, refused: 4 }[await practice(db, args, console.log)];
     } finally {
       await db.close();
     }

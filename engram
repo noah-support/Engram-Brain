@@ -14,6 +14,7 @@ compose() {
   env "${hide[@]}" docker compose --env-file "$settings" -f "$here/setup/compose.yaml" "$@"
 }
 manage() { compose run --rm --no-deps -T migrate node apps/server/src/manage.ts "$@" 2> >(grep -v Container >&2); }
+check_ai() { compose exec -T worker node apps/server/src/check-ai.ts; }
 need_install() { [ -f "$settings" ] || stop_with "Engram is not installed yet. Run: ./engram install"; }
 setting() { sed -n "s/^$1=//p" "$settings"; }
 change() { sed "s|^$1=.*|$1=$2|" "$settings" > "$settings.new"; mv "$settings.new" "$settings"; }
@@ -98,7 +99,13 @@ case "${1:-help}" in
   login) need_install; shift; manage login "$@" ;;
   test-login) need_install; shift; manage test-login "$@" ;;
   test-people) need_install; shift; manage test-people "$@" ;;
-  practice) need_install; shift; manage practice "$@" ;;
+  practice)
+    need_install; shift
+    result=0; manage practice "$@" || result=$?
+    [ "$result" != 4 ] || check_ai || true
+    exit "$result"
+    ;;
+  check-ai) need_install; check_ai ;;
   super-admin) need_install; shift; manage super-admin "$@" ;;
   wipe)
     need_install
@@ -166,6 +173,7 @@ case "${1:-help}" in
       "  login         Connect another company login, when nobody can sign in any more" \
       "  test-login    Only for testing: sign in with a password and a code" \
       "  test-people   Only for testing: make three invented people, Ann, Bob and Eve" \
+      "  check-ai      Ask each AI model a small invented question, and show what is wrong" \
       "  practice      Only for testing: send invented messages, without Slack" \
       "  wipe          Only for testing: delete everything and start empty" \
       "  super-admin   Make someone a super admin, when the last one has left" \
