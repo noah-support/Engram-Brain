@@ -94,6 +94,7 @@ The keys of connected apps are in `data/backup/keys`, still encrypted.
 | Is everything running? | `./engram status` and the page `/status` |
 | What went wrong? | `./engram logs` |
 | The super admin has left | `./engram super-admin ann@example.com` |
+| A backup or update says “Permission denied” about a key | Once: `docker exec engram-web-1 sh -c 'chmod 640 /var/lib/engram/keys/*'` |
 | The one-time code has expired | `./engram setup-code` |
 | Nobody can sign in, because the company login changed | `./engram login <address> <client ID> example.com < client-secret.txt` |
 

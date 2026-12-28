@@ -28,7 +28,8 @@ export class FileKeyStore implements KeyStore {
     const body = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
     await mkdir(this.#folder, { recursive: true, mode: 0o700 });
     const path = this.#path(ref);
-    await writeFile(`${path}.new`, Buffer.concat([iv, cipher.getAuthTag(), body]), { mode: 0o600 });
+    // The group of the folder is the backup, which has to copy these files. It cannot decrypt them.
+    await writeFile(`${path}.new`, Buffer.concat([iv, cipher.getAuthTag(), body]), { mode: 0o640 });
     await rename(`${path}.new`, path);
     return ref;
   }
