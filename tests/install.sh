@@ -28,8 +28,16 @@ echo "2. The parts keep their secrets apart"
 compose exec -T web sh -c 'cat /run/engram/secrets/db_engram_owner' >/dev/null 2>&1 && fail "the web server can read the owner password"
 compose exec -T web node -e "fetch('http://db:5432').catch(()=>{});require('fs').writeFileSync('/engram/x','x')" >/dev/null 2>&1 && fail "the web server can change its own files"
 
-echo "3. Back up and check"
+echo "3. Back up and check, with a saved key"
+echo '{}' | ./engram directory google admin@example.com >/dev/null
+./engram directory off >/dev/null
+key=$(compose exec -T web ls /var/lib/engram/keys | tr -d '\r')
+[ -n "$key" ] || fail "no key was saved"
+key_in_backup() { compose exec -T backup sh -c 'tar -tzf "$(ls -t /backup/keys/keys-*.tgz | head -1)"' >"$work/keys" && grep -qF "$key" "$work/keys"; }
 ./engram backup >/dev/null
+key_in_backup || fail "the key is not in the backup"
+# As an earlier version left it. The next start repairs it, and otherwise the backup in step 5 fails.
+compose exec -T web chmod 600 "/var/lib/engram/keys/$key"
 sql "select barrier.audit('test_before', 'test', null)" >/dev/null
 sleep 2
 moment=$(sql "select now()")
@@ -44,7 +52,7 @@ echo "4. Restore to the moment between two changes"
 curl -fsS "$ENGRAM_URL/ready" >/dev/null || fail "Engram does not run after the restore"
 
 echo "5. Restore to the last moment"
-./engram backup >/dev/null
+./engram backup >/dev/null || fail "the backup with a key from an earlier version"
 sql "select barrier.audit('test_last', 'test', null)" >/dev/null
 sql "select pg_switch_wal()" >/dev/null
 sleep 5
@@ -68,7 +76,7 @@ post /auth/password "{\"email\":\"ann@example.com\",\"password\":\"$password\"}"
 jar=$(sed -nE 's/^set-cookie: ([^;]+);.*/\1/ip' "$work/headers" | tr -d '\r')
 code=$(./engram sign-in-code ann@example.com | tail -1)
 post /auth/password/code "{\"code\":\"$code\"}" | grep -q '"to"' || fail "the code from the server is refused"
-rm "$work/headers"
+rm "$work/headers" "$work/keys"
 
 echo "9. Emptying a test installation"
 sql "select 1 from barrier.principal" | grep -q 1 || fail "there was nobody to delete"
