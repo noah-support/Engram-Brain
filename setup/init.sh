@@ -16,3 +16,5 @@ chown 999:999 /backup /socket
 chown 1000:999 /keys
 chmod 700 /backup
 chmod 2750 /keys
+# Earlier versions saved keys that the backup could not read.
+find /keys -type f -exec chmod 640 {} +
