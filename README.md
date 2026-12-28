@@ -23,7 +23,7 @@ Engram Brain turns the messages, documents and records of a company into knowled
 | Access for AI agents through MCP and a web API | Planned |
 | More apps, and the first public release | Planned |
 
-This table only says “works” when something works.
+This table only says “works” when something works. What is missing is in the [to-do list](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -35,7 +35,7 @@ git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain &&
 
 It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. You need a company login that supports OpenID Connect, such as Google Workspace or Microsoft Entra ID.
 
-The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates. The [Slack guide](docs/guides/slack.md) covers the first app and the AI key.
+The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates. The [Slack guide](docs/guides/slack.md) covers the first app and the AI models. The [test plan](docs/guides/test-environment.md) sets up a safe place to try everything.
 
 ## How it works
 

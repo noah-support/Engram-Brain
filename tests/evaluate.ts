@@ -2,16 +2,37 @@
 // Give the key in ENGRAM_AI_KEY. Uses a database of its own.
 import { readFileSync } from 'node:fs';
 import { Database } from '../packages/brainstem/src/index.ts';
-import { type Call, claude, Reader } from '../packages/orchestrator/src/index.ts';
+import {
+  type Call,
+  models,
+  type Provider,
+  Reader,
+  WorkSettings,
+} from '../packages/orchestrator/src/index.ts';
 import { hideSecrets } from '../packages/senses/src/index.ts';
 import { testDatabase, userUrl } from './support/db.ts';
 import setup from './support/setup.ts';
 
-const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.slice(8) ?? 100);
-const maxUsd = Number(process.argv.find((a) => a.startsWith('--max-usd='))?.slice(10) ?? 1);
+const option = (name: string, standard = '') =>
+  process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? standard;
+const limit = Number(option('limit', '100'));
+const maxUsd = Number(option('max-usd', '1'));
+/** Such as anthropic:claude-haiku-5-5, or own:qwen3@0/0 with the price of a million tokens in and out. */
+function target(text: string) {
+  const [, provider, model, input, output] = text.match(/^([a-z]+):(.+?)(?:@([\d.]+)\/([\d.]+))?$/) ?? [];
+  return WorkSettings.parse({
+    provider,
+    model,
+    price: input && output ? { input: Number(input), output: Number(output) } : undefined,
+  });
+}
+const small = target(option('read', 'anthropic:claude-haiku-5-5'));
+const main = target(option('main', 'anthropic:claude-sonnet-5-6'));
 const key = process.env.ENGRAM_AI_KEY;
 if (process.argv.includes('--help') || !key) {
   console.log(`Usage: ENGRAM_AI_KEY=... node tests/evaluate.ts [--limit=100] [--max-usd=1]
+  [--read=anthropic:claude-haiku-5-5] [--main=anthropic:claude-sonnet-5-6] [--url=https://.../v1]
+Both models use the same key. Add the price for a model that Engram does not know: --read=own:qwen3@0/0
 Sends invented messages to the AI provider and compares the answers. Stops when the cost reaches the maximum.`);
   process.exit(key ? 0 : 1);
 }
@@ -43,7 +64,11 @@ await data.one(
 await data.one(`select senses.sync_space($1, 'C1', 'test', false, null)`, [conn]);
 
 let cost = 0;
-const model = claude({ apiKey: key, small: 'claude-haiku-5-5', main: 'claude-sonnet-5-6' });
+const access = { apiKey: key, url: option('url') || undefined };
+const model = models({
+  work: { read: small, choose: main, judge: main },
+  access: { [small.provider]: access, [main.provider]: access } as Partial<Record<Provider, typeof access>>,
+});
 const reader = new Reader({
   db,
   model: {

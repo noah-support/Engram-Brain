@@ -5,9 +5,22 @@ let s: Awaited<ReturnType<typeof testServer>>;
 type Browser = ReturnType<typeof s.browser>;
 let ann: Browser, bob: Browser, cas: Browser, eve: Browser;
 const ids: Record<string, string> = {};
+const asked: { url: string; key: string | null }[] = [];
 
 beforeAll(async () => {
-  s = await testServer();
+  s = await testServer(undefined, async (url, init) => {
+    asked.push({ url: String(url), key: new Headers(init?.headers).get('authorization') });
+    const { model } = JSON.parse(String(init?.body));
+    if (model === 'missing') return Response.json({ error: { message: 'no' } }, { status: 404 });
+    const content = model === 'chatty' ? 'It is a cat!' : '{"animal":"cat","sure":true}';
+    return Response.json({
+      id: 'x',
+      created: 1,
+      model,
+      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    });
+  });
   ann = await s.install();
   [bob, cas, eve] = [s.browser(), s.browser(), s.browser()];
   await bob.signIn('bob', { strong: true });
@@ -139,17 +152,45 @@ test('a mistake in the keys of an app shows at once', async () => {
   expect((await eve.api('GET', '/admin/apps/slack')).status).toBe(403);
 });
 
-test('the AI key needs a second admin and never comes back', async () => {
-  const key = 'sk-ant-invented-key-for-tests';
-  expect((await cas.api('POST', '/admin/ai-key', { key })).status).toBe(403);
-  expect((await ann.api('PUT', '/admin/settings/ai.key', { value: { secretRef: 'x' } })).status).toBe(400);
-  expect((await ann.api('POST', '/admin/ai-key', { key })).body.result).toBe('waiting');
-  const ask = (await bob.get('/approvals')).find((a: any) => a.payload?.key === 'ai.key');
-  expect((await ann.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(403);
-  expect((await bob.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(200);
-  const { secretRef } = await s.data.one(`select value from brainstem.setting where key = 'ai.key'`);
+test('an AI provider and a model both need a second admin, and the key never comes back', async () => {
+  const key = 'invented-key-for-tests';
+  const own = { key, url: 'http://10.0.0.5:8000/v1' };
+  const approve = async (setting: string) => {
+    const ask = (await bob.get('/approvals')).find((a: any) => a.payload?.key === setting);
+    expect(JSON.stringify(ask)).not.toMatch(/invented-key|secretRef/);
+    expect((await ann.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(403);
+    expect((await bob.api('POST', `/approvals/${ask.id}`, { approve: true })).status).toBe(200);
+    return ask.payload.value;
+  };
+  const work = (model: string, more = {}) =>
+    ann.api('POST', '/admin/ai/work/read', {
+      provider: 'own',
+      model,
+      price: { input: 0, output: 0 },
+      ...more,
+    });
+  expect((await cas.api('POST', '/admin/ai/providers/own', own)).status).toBe(403);
+  expect((await ann.api('POST', '/admin/ai/providers/openai', {})).status).toBe(400);
+  expect((await ann.api('POST', '/admin/ai/providers/openai', own)).status).toBe(400);
+  expect((await ann.api('POST', '/admin/ai/providers/other', own)).status).toBe(400);
+  for (const name of ['ai.provider.own', 'ai.work.read'])
+    expect((await ann.api('PUT', `/admin/settings/${name}`, { value: { secretRef: 'x' } })).status).toBe(400);
+
+  expect((await ann.api('POST', '/admin/ai/providers/own', own)).body.result).toBe('waiting');
+  // Nothing is sent to an address that only one admin wants.
+  expect((await work('good')).body.error).toMatch(/Connect this provider/);
+  expect(asked).toEqual([]);
+  expect(await approve('ai.provider.own')).toEqual({ url: own.url });
+  const { secretRef } = await s.data.one(`select value from brainstem.setting where key = 'ai.provider.own'`);
   expect(await s.keys.get(secretRef)).toBe(key);
-  expect(JSON.stringify(await ann.get('/admin/settings'))).not.toMatch(/sk-ant|secretRef/);
+
+  expect((await work('missing')).body.error).toMatch(/404/);
+  expect((await work('chatty')).body.error).toMatch(/form/);
+  expect((await work('good', { price: undefined })).body.error).toMatch(/price/);
+  expect((await work('good')).body.result).toBe('waiting');
+  expect(asked.at(-1)).toEqual({ url: `${own.url}/chat/completions`, key: `Bearer ${key}` });
+  expect(await approve('ai.work.read')).toMatchObject({ provider: 'own', model: 'good' });
+  expect(JSON.stringify(await ann.get('/admin/settings'))).not.toMatch(/invented-key|secretRef/);
 });
 
 test('facts: something hidden looks the same as something that does not exist', async () => {

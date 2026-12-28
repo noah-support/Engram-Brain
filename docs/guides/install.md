@@ -20,6 +20,16 @@ At the end you see a one-time code. Open the address in your browser and enter i
 > [!IMPORTANT]
 > Copy the folder `data/secrets` to a safe place outside the server. Without `master_key` and `backup_key`, nobody can read the backups or the keys of connected apps.
 
+### Behind a tunnel or another proxy
+
+When something in front of Engram already takes care of the certificate, add `ENGRAM_TUNNEL=1`:
+
+```sh
+ENGRAM_URL=https://engram.example.com ENGRAM_TUNNEL=1 ./engram install
+```
+
+Engram then listens only on this computer, at `http://localhost:8080`. Point the tunnel there. `./engram address https://...` changes the address later.
+
 ## Company directory
 
 Engram blocks people who leave as soon as your directory says so. Choose one:

@@ -12,7 +12,7 @@ import { testDatabase, userUrl } from './db.ts';
 export const setupCode = 'first-day-code-1234';
 
 /** The whole web server on its own database, with a company login. */
-export async function testServer(url = 'http://localhost:8080') {
+export async function testServer(url = 'http://localhost:8080', fetcher?: typeof fetch) {
   const [data, company, folder] = await Promise.all([
     testDatabase(),
     companyLogin(),
@@ -31,6 +31,7 @@ export async function testServer(url = 'http://localhost:8080') {
     login,
     log: createLog('silent'),
     url,
+    fetcher,
     scimToken: 'scim-key',
     thalamus: new Thalamus({ db: intakeDb, keys, connectors: registry([slack]) }),
   });

@@ -14,6 +14,16 @@ The queue is the table `senses.job`. The worker takes a row with `for update ski
 - DBOS would store the outcome of each step, and so the text of messages, in tables of its own. Those tables have no row security, and deleting a message in Slack would not delete that copy.
 - One item takes a few seconds. After a crash it is read again from the start. Saving checks whether the item is still waiting, so nothing is saved twice.
 
+## Why not Redis
+
+A queue in Redis is faster, but speed is not the limit here. One message takes seconds of AI time. In the load test the table took in 150 messages a second.
+
+- Saving a message in PostgreSQL and adding it to Redis are two steps. After a crash between them, a message is never read, or the queue points to a message that does not exist.
+- A second service needs its own backup, password, updates and monitoring at every company that installs Engram.
+- The queue holds no text, only the ID of a message.
+
+Redis becomes sensible when the queue slows down the database, or when many servers do background work. All code that takes work from the queue is in `packages/orchestrator/src/worker.ts` and a few database functions, so it can be replaced.
+
 ## Price
 
 - We maintain the retries, the limit for each connection and the rest after failures ourselves, in about 80 lines.

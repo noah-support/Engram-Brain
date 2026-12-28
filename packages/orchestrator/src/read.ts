@@ -98,8 +98,7 @@ export class Reader {
       )
       .join('\n');
     const reading = await this.#ask(item, {
-      step: 'read',
-      size: 'small',
+      work: 'read',
       system: readPrompt(vocabulary),
       input: asData({
         message: item.text,
@@ -193,8 +192,7 @@ export class Reader {
     if (item.text.includes(`<@${name}>`)) throw new Unsure('who');
     if (found.length) {
       const answer = await this.#ask(item, {
-        step: 'choose',
-        size: 'main',
+        work: 'choose',
         system: choosePrompt,
         input: asData({
           name,
@@ -228,8 +226,7 @@ export class Reader {
       return { seen, matches: equal ? { same: equal.id } : {} };
     // Two relations or dates that differ are never the same answer, but text needs reading.
     const answer = await this.#ask(item, {
-      step: 'judge',
-      size: 'main',
+      work: 'judge',
       system: judgePrompt,
       input: asData({
         question: `${attribute.name}: ${attribute.definition}`,

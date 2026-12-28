@@ -336,6 +336,12 @@ function Requests({ list }: { list: Data[] }) {
   const [region, setRegion] = useState('');
   const line = (a: Data) =>
     `${a.mine ? t('You') : a.asked_by}: ${t(asks[a.action] ?? a.action, { region: a.region ?? '', person: a.person ?? t('a group'), key: a.payload.key ?? '', selector: a.payload.selector || t('an app') })}`;
+  // Whoever approves an AI setting has to see where the text of messages will go.
+  const detail = (a: Data) => {
+    const v = a.payload.value;
+    if (v?.model) return `${v.provider}: ${v.model}`;
+    return v?.url ?? '';
+  };
   const todo = list.filter((a) => a.can_decide);
   const rest = list.filter((a) => !a.can_decide);
   return (
@@ -348,7 +354,7 @@ function Requests({ list }: { list: Data[] }) {
               <Row
                 key={a.id}
                 title={<span className="whitespace-normal">{line(a)}</span>}
-                sub={[a.reason, ago(a.created_at)].filter(Boolean).join(' · ')}
+                sub={[detail(a), a.reason, ago(a.created_at)].filter(Boolean).join(' · ')}
               >
                 {a.action === 'access_request' ? (
                   <Button look="main" onClick={() => setPassing(a)}>

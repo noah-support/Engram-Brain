@@ -58,7 +58,18 @@ insert into brainstem.setting (key, value, needs_second) values
   ('lanes.batch_minutes', '15', false),
   ('lanes.at_once', '4', false),
   ('keep.history_days', '90', false),
-  ('ai.key', 'null', true);
+  -- One row for each provider, with the reference to its key. Never the key itself.
+  ('ai.provider.anthropic', 'null', true),
+  ('ai.provider.openai', 'null', true),
+  ('ai.provider.xai', 'null', true),
+  ('ai.provider.groq', 'null', true),
+  ('ai.provider.own', 'null', true),
+  ('ai.provider.other', 'null', true),
+  -- Which model does which work.
+  ('ai.work.read', '{"provider": "anthropic", "model": "claude-haiku-5-5"}', true),
+  ('ai.work.choose', '{"provider": "anthropic", "model": "claude-sonnet-5-6"}', true),
+  ('ai.work.judge', '{"provider": "anthropic", "model": "claude-sonnet-5-6"}', true);
+delete from brainstem.setting where key in ('ai.main_model', 'ai.small_model');
 
 create or replace function brainstem.ensure_partitions(months_ahead int default 12) returns int
 language plpgsql security definer set search_path = '' as $$

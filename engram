@@ -30,7 +30,10 @@ make_settings() {
     http://localhost | http://localhost:*)
       http="${url##*:}"; [[ "$http" =~ ^[0-9]+$ ]] || http=80
       site=":8080" bind=127.0.0.1 inner=8080 https=$((http + 363)) ;;
-    https://*) site="${url#https://}" bind=0.0.0.0 ;;
+    https://*)
+      site="${url#https://}" bind=0.0.0.0
+      # Something in front of Engram, such as a tunnel, already takes care of the certificate.
+      if [ "${ENGRAM_TUNNEL:-}" = 1 ]; then site=":8080" bind=127.0.0.1 http=8080 inner=8080 https=8443; fi ;;
     *) stop_with "The address must start with https:// (or http://localhost for a test)." ;;
   esac
   umask 077
@@ -67,6 +70,7 @@ case "${1:-help}" in
     build
     start
     say "" "Engram runs at $(setting ENGRAM_URL)"
+    [ "$(setting ENGRAM_BIND)" != 127.0.0.1 ] || say "On this computer it listens at http://localhost:$(setting ENGRAM_HTTP_PORT)"
     if code=$(manage setup-code 2>/dev/null); then
       say "" "One-time code for the first admin (valid for 24 hours):" "" "    $(tail -1 <<<"$code")" ""
     fi
@@ -77,6 +81,13 @@ case "${1:-help}" in
   status) need_install; compose ps -a --format 'table {{.Service}}\t{{.Status}}' ;;
   logs) need_install; shift; compose logs --tail 200 "$@" ;;
   setup-code) need_install; manage setup-code ;;
+  address)
+    need_install
+    [[ "${2:-}" == https://* && "$(setting ENGRAM_SITE)" == :* ]] || stop_with "Use: ./engram address https://... (only for an installation behind a tunnel)"
+    change ENGRAM_URL "${2%/}"
+    start
+    say "Engram runs at $(setting ENGRAM_URL). Change the address in the company login and in the connected apps too."
+    ;;
   scim-key) need_install; cat "$data/secrets/scim_token" ;;
   directory) need_install; shift; manage directory "$@" ;;
   login) need_install; shift; manage login "$@" ;;
@@ -118,6 +129,7 @@ case "${1:-help}" in
       "  start, stop   Start or stop" \
       "  status, logs  See what runs and what went wrong" \
       "  setup-code    New one-time code for the first admin" \
+      "  address       Change the address of an installation behind a tunnel" \
       "  directory     Connect the company directory (scim, google or microsoft)" \
       "  scim-key      The key for SCIM" \
       "  login         Connect another company login, when nobody can sign in any more" \

@@ -12,6 +12,15 @@ import {
 } from '@engram/brainstem';
 import { Refused } from '@engram/connector-kit';
 import * as hippocampus from '@engram/hippocampus';
+import {
+  accessTo,
+  knowsPrice,
+  needsAddress,
+  providers,
+  tryModel,
+  WorkSettings,
+  works,
+} from '@engram/orchestrator';
 import * as recall from '@engram/recall';
 import { connections, type Thalamus } from '@engram/senses';
 import { type Context, Hono } from 'hono';
@@ -23,6 +32,8 @@ import { z } from 'zod';
 import { rateLimit } from './rate-limit.ts';
 
 export interface Parts {
+  /** Only for tests: how the AI provider is reached. */
+  fetcher?: typeof fetch;
   db: Database;
   /** Connects as the database user that may only sync people and groups. */
   directoryDb: Database;
@@ -455,7 +466,17 @@ export function createApp(p: Parts) {
     await as(c, (tx) => access.requestAccess(tx, input.words));
     return c.json({ ok: true }, 201);
   });
-  app.get('/api/approvals', async (c) => c.json(await as(c, access.approvals)));
+  app.get('/api/approvals', async (c) => {
+    const list = await as(c, access.approvals);
+    // Who approves sees what changes, but not the reference to a key.
+    return c.json(
+      list.map((a) =>
+        a.payload?.value?.secretRef
+          ? { ...a, payload: { ...a.payload, value: { ...a.payload.value, secretRef: undefined } } }
+          : a,
+      ),
+    );
+  });
   app.post('/api/approvals/:id', async (c) => {
     const input = await read(c, z.object({ approve: z.boolean() }));
     await as(c, (tx) => access.decide(tx, param(c), input.approve));
@@ -621,23 +642,61 @@ export function createApp(p: Parts) {
   admin.post('/connections/:id/retry', async (c) =>
     c.json({ again: await as(c, (tx) => connections.retry(tx, param(c))) }),
   );
-  admin.post('/ai-key', async (c) => {
-    const input = await read(c, z.object({ key: z.string().trim().min(10).max(500), why }));
-    const secretRef = await p.keys.put(input.key);
+  const aiSettings = (tx: Tx) =>
+    tx
+      .rows(`select key, value from brainstem.setting where key like 'ai.%'`)
+      .then((rows) => Object.fromEntries(rows.map((r) => [r.key, r.value])));
+  const change = (c: C, key: string, value: unknown, why: string | undefined) =>
+    as(c, (tx) => tx.value('select brainstem.change_setting($1, $2, $3)', [key, JSON.stringify(value), why]));
+  const systemAdmin = (c: C) => as(c, (tx) => tx.value(`select barrier.is_admin('system_admin')`));
+  admin.post('/ai/providers/:provider', async (c) => {
+    const provider = z.enum(providers).parse(c.req.param('provider'));
+    const input = await read(
+      c,
+      z.object({
+        key: z.string().trim().max(500).optional(),
+        url: z
+          .url({ protocol: /^https?$/ })
+          .max(300)
+          .optional(),
+        why,
+      }),
+    );
+    if (needsAddress(provider) ? !input.url : !input.key || input.url)
+      return c.json({ error: needsAddress(provider) ? 'Fill in the address' : 'Fill in the key' }, 400);
+    // Over the internet, text only travels encrypted. A server of the company may be on its own network.
+    if (provider === 'other' && !input.url?.startsWith('https://'))
+      return c.json({ error: 'The address must start with https://' }, 400);
+    const secretRef = input.key ? await p.keys.put(input.key) : undefined;
     try {
-      return c.json({
-        result: await as(c, (tx) =>
-          tx.value('select brainstem.change_setting($1, $2, $3)', [
-            'ai.key',
-            JSON.stringify({ secretRef }),
-            input.why,
-          ]),
-        ),
-      });
+      const value = { secretRef, url: input.url?.replace(/\/+$/, '') };
+      return c.json({ result: await change(c, `ai.provider.${provider}`, value, input.why) });
     } catch (error) {
-      await p.keys.remove(secretRef);
+      if (secretRef) await p.keys.remove(secretRef);
       throw error;
     }
+  });
+  admin.post('/ai/work/:work', async (c) => {
+    const work = z.enum(works).parse(c.req.param('work'));
+    const { why: reason, ...value } = await read(c, WorkSettings.extend({ why }));
+    if (!(await systemAdmin(c))) return c.json({ error: 'You may not do this' }, 403);
+    if (!knowsPrice(value))
+      return c.json({ error: 'Fill in the price of this model, so that the monthly limit works' }, 400);
+    const access = await accessTo(value.provider, await as(c, aiSettings), (ref) => p.keys.get(ref));
+    if (!access) return c.json({ error: 'Connect this provider first' }, 400);
+    // Shows a wrong name or a model that cannot do this now, and not when messages get stuck.
+    let fits = false;
+    try {
+      fits = await tryModel(value, access, p.fetcher);
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      return c.json(
+        { error: status ? `The provider refused this model (${status})` : 'The provider cannot be reached' },
+        400,
+      );
+    }
+    if (!fits) return c.json({ error: 'This model does not answer in the form that Engram needs' }, 400);
+    return c.json({ result: await change(c, `ai.work.${work}`, value, reason) });
   });
   admin.post('/connections/:id/status', async (c) => {
     const input = await read(c, z.object({ status: z.enum(['active', 'paused']) }));
@@ -677,8 +736,8 @@ export function createApp(p: Parts) {
   admin.put('/settings/:key', async (c) => {
     const input = await read(c, z.object({ value: z.json(), why }));
     const key = c.req.param('key');
-    if (['login', 'directory', 'ai.key'].includes(key))
-      return c.json({ error: 'Change this on the server' }, 400);
+    if (['login', 'directory'].includes(key) || /^ai\.(provider|work)\./.test(key))
+      return c.json({ error: 'This setting cannot be changed here' }, 400);
     return c.json({
       result: await as(c, (tx) =>
         tx.value('select brainstem.change_setting($1, $2, $3)', [

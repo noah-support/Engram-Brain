@@ -158,7 +158,7 @@ const model: Model = {
   version: 'pretend',
   async ask(question, report) {
     report({
-      step: question.step,
+      step: question.work,
       model: 'pretend',
       inputTokens: 0,
       cachedTokens: 0,
@@ -167,13 +167,13 @@ const model: Model = {
       ms: 0,
       outcome: 'ok',
     });
-    if (question.step === 'judge') {
+    if (question.work === 'judge') {
       const known = JSON.parse(question.input.replace(/^<data>|<\/data>$/g, '')).known.length;
       return question.schema.parse({
         verdicts: Array.from({ length: known }, (_, i) => ({ number: i + 1, relation: 'supersedes' })),
       });
     }
-    if (question.step === 'choose') return question.schema.parse({ choice: 'new' });
+    if (question.work === 'choose') return question.schema.parse({ choice: 'new' });
     const m = question.input.match(/(Load \d+) goes live (2027-05-0\d)/)!;
     return question.schema.parse({
       facts: [

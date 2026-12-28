@@ -95,7 +95,7 @@ export function Sources() {
             )}
             {me.admin.includes('system_admin') && (
               <div className="mt-10">
-                <AiKey />
+                <Ai />
               </div>
             )}
             <Drawer
@@ -115,59 +115,219 @@ export function Sources() {
   );
 }
 
-function AiKey() {
-  const say = useSay();
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ key: '', why: '' });
-  const send = useSend((r) => {
-    setOpen(false);
-    setF({ key: '', why: '' });
-    say(r.result === 'waiting' ? t('Saved. A second admin has to approve it.') : t('Saved'));
-  });
+const providers: [string, string, string][] = [
+  ['anthropic', 'Anthropic', ''],
+  ['openai', 'OpenAI', ''],
+  ['xai', 'xAI', ''],
+  ['groq', 'Groq', ''],
+  ['own', 'Your own server', 'Such as http://10.0.0.5:8000/v1, for vLLM, Ollama and others'],
+  ['other', 'Another provider', 'Such as https://api.example.com/v1. It must work like the API of OpenAI'],
+];
+const works: [string, string, string][] = [
+  ['read', 'Read messages', 'Runs for every message. A small, cheap model fits best.'],
+  ['choose', 'Choose between names', 'Runs when a name can mean more than one thing.'],
+  ['judge', 'Compare facts', 'Runs when a new fact may repeat or replace an older one.'],
+];
+
+function Ai() {
+  const [provider, setProvider] = useState<string | null>(null);
+  const [work, setWork] = useState<string | null>(null);
+  const nameOf = (id?: string) => providers.find(([p]) => p === id)?.[1] ?? '';
   return (
-    <Section
-      title={t('AI model')}
-      action={<Button onClick={() => setOpen(true)}>{t('Change the key')}</Button>}
-    >
+    <Section title={t('AI models')}>
       <Load path="/admin/settings">
         {(settings) => {
-          const has = !!settings.find((s: Data) => s.key === 'ai.key')?.value;
+          const value = (key: string) => settings.find((s: Data) => s.key === key)?.value;
+          const connected = (p: string) => !!value(`ai.provider.${p}`);
+          const waits = works.some(([w]) => !connected(value(`ai.work.${w}`)?.provider));
           return (
-            <p className="border-y py-4 text-muted">
-              {has
-                ? t('Engram has a key and reads new messages.')
-                : t('There is no key yet. Messages wait until there is one.')}
-            </p>
+            <>
+              <p className="mb-4 max-w-prose text-muted">
+                {t(
+                  'Engram sends the text of messages in linked channels to these models to find facts in it. With your own server, the text stays in the company.',
+                )}
+              </p>
+              {waits && (
+                <p className="mb-4 font-medium">
+                  {t('Messages wait until every kind of work has a model with a connected provider.')}
+                </p>
+              )}
+              <h3 className="mb-2">{t('Which model does what')}</h3>
+              <Rows>
+                {works.map(([w, title]) => (
+                  <Row
+                    key={w}
+                    title={t(title)}
+                    sub={`${t(nameOf(value(`ai.work.${w}`)?.provider))}: ${value(`ai.work.${w}`)?.model}`}
+                    onClick={() => setWork(w)}
+                  />
+                ))}
+              </Rows>
+              <h3 className="mt-8 mb-2">{t('Providers')}</h3>
+              <Rows>
+                {providers.map(([p, title]) => (
+                  <Row
+                    key={p}
+                    title={t(title)}
+                    sub={value(`ai.provider.${p}`)?.url ?? ''}
+                    onClick={() => setProvider(p)}
+                  >
+                    {connected(p) ? (
+                      <Chip tone="good">
+                        <CircleCheck size={16} aria-hidden />
+                        {t('Connected')}
+                      </Chip>
+                    ) : (
+                      <Chip>{t('Not connected')}</Chip>
+                    )}
+                  </Row>
+                ))}
+              </Rows>
+              <Drawer
+                title={t(nameOf(provider ?? undefined))}
+                open={!!provider}
+                onClose={() => setProvider(null)}
+              >
+                {provider && <ProviderForm id={provider} done={() => setProvider(null)} />}
+              </Drawer>
+              <Drawer
+                title={t(works.find(([w]) => w === work)?.[1] ?? '')}
+                open={!!work}
+                onClose={() => setWork(null)}
+              >
+                {work && (
+                  <WorkForm
+                    id={work}
+                    now={value(`ai.work.${work}`)}
+                    connected={providers.filter(([p]) => connected(p))}
+                    done={() => setWork(null)}
+                  />
+                )}
+              </Drawer>
+            </>
           );
         }}
       </Load>
-      <Drawer title={t('AI model')} open={open} onClose={() => setOpen(false)}>
-        <Form
-          send={send}
-          ready={f.key.trim().length > 9}
-          submit={() => send.mutate({ path: '/admin/ai-key', body: f })}
-        >
-          <p className="text-muted">
-            {t(
-              'Engram sends the text of messages in linked channels to Anthropic to find facts in it. Use a key with a spending limit.',
-            )}
-          </p>
-          <Input
-            label={t('Anthropic API key')}
-            hint={t('Stored encrypted, outside the database.')}
-            type="password"
-            value={f.key}
-            onChange={(key) => setF({ ...f, key })}
-          />
-          <Input
-            label={t('Why does the company need this?')}
-            long
-            value={f.why}
-            onChange={(why) => setF({ ...f, why })}
-          />
-        </Form>
-      </Drawer>
     </Section>
+  );
+}
+
+const useSaved = (done: () => void) => {
+  const say = useSay();
+  return useSend((r) => {
+    say(r.result === 'waiting' ? t('Saved. A second admin has to approve it.') : t('Saved'));
+    done();
+  });
+};
+
+function ProviderForm({ id, done }: { id: string; done: () => void }) {
+  const [, , hint] = providers.find(([p]) => p === id)!;
+  const [f, setF] = useState({ key: '', url: '', why: '' });
+  const send = useSaved(done);
+  return (
+    <Form
+      send={send}
+      ready={!!(hint ? f.url.trim() : f.key.trim())}
+      submit={() =>
+        send.mutate({
+          path: `/admin/ai/providers/${id}`,
+          body: { key: f.key || undefined, url: f.url.trim() || undefined, why: f.why },
+        })
+      }
+    >
+      {hint && (
+        <Input label={t('Address')} hint={t(hint)} value={f.url} onChange={(url) => setF({ ...f, url })} />
+      )}
+      <Input
+        label={hint ? t('API key, if it needs one') : t('API key')}
+        hint={t('Stored encrypted, outside the database. Use a key with a spending limit.')}
+        type="password"
+        value={f.key}
+        onChange={(key) => setF({ ...f, key })}
+      />
+      <Input
+        label={t('Why does the company need this?')}
+        long
+        value={f.why}
+        onChange={(why) => setF({ ...f, why })}
+      />
+    </Form>
+  );
+}
+
+function WorkForm({
+  id,
+  now,
+  connected,
+  done,
+}: {
+  id: string;
+  now: Data;
+  connected: [string, string, string][];
+  done: () => void;
+}) {
+  const [f, setF] = useState({
+    provider: connected.some(([p]) => p === now?.provider) ? now.provider : (connected[0]?.[0] ?? ''),
+    model: now?.model ?? '',
+    input: now?.price ? String(now.price.input) : '',
+    output: now?.price ? String(now.price.output) : '',
+    why: '',
+  });
+  const send = useSaved(done);
+  if (!connected.length) return <p className="text-muted">{t('Connect a provider first.')}</p>;
+  const price = f.input.trim() && f.output.trim();
+  return (
+    <Form
+      send={send}
+      ready={!!(f.provider && f.model.trim())}
+      submit={() =>
+        send.mutate({
+          path: `/admin/ai/work/${id}`,
+          body: {
+            provider: f.provider,
+            model: f.model,
+            price: price
+              ? { input: Number(f.input.replace(',', '.')), output: Number(f.output.replace(',', '.')) }
+              : undefined,
+            why: f.why,
+          },
+        })
+      }
+    >
+      <p className="text-muted">
+        {t(works.find(([w]) => w === id)![2])}{' '}
+        {t('Before saving, Engram asks the model one small invented question to see whether it works.')}
+      </p>
+      <Select
+        label={t('Provider')}
+        value={f.provider}
+        onChange={(provider) => setF({ ...f, provider })}
+        options={connected.map(([p, title]) => [p, t(title)])}
+      />
+      <Input
+        label={t('Model')}
+        hint={t('The exact name that the provider uses')}
+        value={f.model}
+        onChange={(model) => setF({ ...f, model })}
+      />
+      <Input
+        label={t('Price of a million input tokens, in dollars')}
+        hint={t('For the monthly limit. Fill in 0 for your own server.')}
+        value={f.input}
+        onChange={(input) => setF({ ...f, input })}
+      />
+      <Input
+        label={t('Price of a million output tokens, in dollars')}
+        value={f.output}
+        onChange={(output) => setF({ ...f, output })}
+      />
+      <Input
+        label={t('Why does the company need this?')}
+        long
+        value={f.why}
+        onChange={(why) => setF({ ...f, why })}
+      />
+    </Form>
   );
 }
 

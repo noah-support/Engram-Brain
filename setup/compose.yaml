@@ -78,6 +78,8 @@ services:
     <<: *server
     volumes: ["web-secrets:/run/engram/secrets:ro", "keys:/var/lib/engram/keys"]
     networks: [data, front]
+    # For an AI model that runs on this same machine.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       {
         test:
@@ -98,6 +100,8 @@ services:
     stop_grace_period: 30s
     volumes: ["worker-secrets:/run/engram/secrets:ro", "keys:/var/lib/engram/keys"]
     networks: [data, front]
+    # For an AI model that runs on this same machine.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   backup:

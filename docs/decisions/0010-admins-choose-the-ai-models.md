@@ -1,0 +1,27 @@
+# 0010: Admins choose the AI models
+
+**Status:** accepted, 28 December 2026
+
+## Context
+
+Companies have contracts with different AI providers, and some may not send any text outside. Good models also change every few months.
+
+## Decision
+
+An admin chooses a provider and a model for each kind of work: reading messages, choosing between names, and comparing facts. It can be Anthropic, OpenAI, xAI, Groq, a server of the company itself, or any other provider with an API like the one of OpenAI.
+
+`packages/orchestrator/src/model.ts` is the only file that talks to a provider. It uses the Vercel AI SDK, which knows the differences between them.
+
+- A new provider, address or model needs a second admin. That person sees where the text will go.
+- Before a model is saved, Engram asks it one small invented question. A model that cannot answer in a fixed form is refused.
+- Requests never follow to another address. OpenAI and xAI are told not to keep them.
+- A refusal, a cut-off answer or an answer in the wrong form counts as “I do not know”. Engram never sends the text to another provider on its own.
+- Every fact keeps the name of the models that read it.
+
+An earlier version of this phase used the library of Anthropic only. That was replaced before release.
+
+## Price
+
+- Engram knows the price of few models. For all others the admin fills it in, because the monthly limit depends on it.
+- The quality differs for each model. Measure a new one with `tests/evaluate.ts` before relying on it.
+- There can be one server of the company and one other provider at a time.

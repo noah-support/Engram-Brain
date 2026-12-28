@@ -55,4 +55,9 @@ echo "6. Update"
 ./engram update | tail -1
 ./engram status
 compose exec -T worker true || fail "the background work does not run"
+echo "7. Behind a tunnel, with another address"
+./engram address https://engram.example.com >/dev/null
+curl -fsS -H 'content-type: application/json' -H "origin: https://engram.example.com" -d "{\"code\":\"wrong-code-1\"}" "$ENGRAM_URL/api/setup/check" | grep -q false || fail "the new address is refused"
+grep -q '^ENGRAM_URL=https://engram.example.com$' "$ENGRAM_DATA/settings.env" || fail "the new address is not saved"
+
 echo "The installation works."

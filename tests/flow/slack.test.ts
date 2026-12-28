@@ -55,9 +55,9 @@ const asked: { step: string; input: string }[] = [];
 const model: Model = {
   version: 'pretend',
   async ask(q, report) {
-    asked.push({ step: q.step, input: q.input });
+    asked.push({ step: q.work, input: q.input });
     report({
-      step: q.step,
+      step: q.work,
       model: 'pretend',
       inputTokens: 10,
       cachedTokens: 0,
@@ -66,8 +66,8 @@ const model: Model = {
       ms: 1,
       outcome: 'ok',
     });
-    if (answers[q.step]) return q.schema.parse(answers[q.step]!(q.input));
-    if (q.step !== 'read') throw new Error(`Nobody expected the question "${q.step}"`);
+    if (answers[q.work]) return q.schema.parse(answers[q.work]!(q.input));
+    if (q.work !== 'read') throw new Error(`Nobody expected the question "${q.work}"`);
     const { message } = JSON.parse(q.input.replace(/^<data>|<\/data>$/g, ''));
     const facts = [...message.matchAll(/(\w+)\|([^|\n]+)\|([^|\n]+)\|([^|\n,]+)/g)].map((m: string[]) => ({
       quote: m[0],

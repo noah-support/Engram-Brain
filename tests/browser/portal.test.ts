@@ -200,6 +200,24 @@ test('from the one-time code to a colleague who reads an edited slot', async () 
   await bob.reload();
   await bob.getByText('Works', { exact: true }).waitFor();
 
+  // Choose the AI models.
+  await bob.getByRole('button', { name: /^OpenAI/ }).click();
+  await bob.getByLabel('API key').fill('invented-key');
+  await look(bob, '21-ai-provider');
+  await save(bob);
+  await bob.getByText('Saved. A second admin has to approve it.').waitFor();
+  await ann.goto(`${url}/people`);
+  await ann.getByRole('button', { name: 'Requests (1)' }).click();
+  await ann.getByRole('button', { name: 'Approve' }).click();
+  await ann.getByText('Nothing waits for you.').waitFor();
+  await bob.reload();
+  await bob.getByText('Connected', { exact: true }).waitFor();
+  await look(bob, '22-ai-models');
+  await bob.getByRole('button', { name: /^Read messages/ }).click();
+  await bob.getByLabel('Model', { exact: true }).fill('some-model');
+  await look(bob, '23-ai-work');
+  await bob.keyboard.press('Escape');
+
   // Link a channel, and read a message from it.
   const db = new Database(userUrl('engram_orchestrator', s.data.name), { max: 4 });
   const secret = JSON.stringify({ botToken: 'xoxb-1', signingSecret: 'abc-abc-abc' });

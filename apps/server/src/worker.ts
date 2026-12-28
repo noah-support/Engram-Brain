@@ -1,6 +1,6 @@
 import { syncDirectory } from '@engram/barrier';
 import { Database, loadConfig, version } from '@engram/brainstem';
-import { claude, Reader, Worker } from '@engram/orchestrator';
+import { modelFrom, Reader, Worker } from '@engram/orchestrator';
 import { closeUnchecked, syncAll } from '@engram/senses';
 import { connectors, directoryFrom, openParts } from './parts.ts';
 
@@ -70,28 +70,20 @@ every(3600, 'unchecked access', async () => {
 });
 every(86_400, 'daily for sources', () => db.as({}, (tx) => tx.rows('select senses.daily()')));
 
-// Reading with AI. Without a key, messages wait in the queue.
+// Reading with AI. Until every kind of work has a model with a key, messages wait in the queue.
 let reading: { settings: string; worker: Worker } | null = null;
 every(30, 'AI settings', async () => {
   const rows = await db.as({}, (tx) =>
-    tx.rows(
-      `select key, value from brainstem.setting where key in ('ai.key', 'ai.main_model', 'ai.small_model')`,
-    ),
+    tx.rows(`select key, value from brainstem.setting where key like 'ai.provider.%' or key like 'ai.work.%'
+      order by key`),
   );
-  const now = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  const settings = JSON.stringify(now);
+  const settings = JSON.stringify(rows);
   if (settings === reading?.settings) return;
   reading = null;
-  if (!now['ai.key']?.secretRef) return;
-  const name = (model: string) => {
-    if (!model.startsWith('anthropic:')) throw new Error('Unknown AI provider');
-    return model.slice('anthropic:'.length);
-  };
-  const model = claude({
-    apiKey: await keys.get(now['ai.key'].secretRef),
-    small: name(now['ai.small_model']),
-    main: name(now['ai.main_model']),
-  });
+  const model = await modelFrom(Object.fromEntries(rows.map((r) => [r.key, r.value])), (ref) =>
+    keys.get(ref),
+  );
+  if (!model) return;
   reading = {
     settings,
     worker: new Worker({

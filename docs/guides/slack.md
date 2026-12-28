@@ -1,16 +1,16 @@
 # Connect Slack
 
 > [!WARNING]
-> Engram is in development. Use a Slack workspace for testing, with invented messages. The text of messages in linked channels goes to Anthropic, the provider of the AI model.
+> Engram is in development. Use a Slack workspace for testing, with invented messages. The text of messages in linked channels goes to the AI provider that you choose, unless the model runs on your own server.
 
 > [!IMPORTANT]
 > Engram does not read direct messages, group messages or files in Slack.
 
-You need two Engram admins, an owner for each region, a Slack admin and an Anthropic API key.
+You need two Engram admins, an owner for each region, a Slack admin and an API key of an AI provider or a model on your own server. For a first try, follow the [test plan](test-environment.md).
 
 ## 1. Make Engram reachable for Slack
 
-Slack sends messages to `https://your-address/hooks/slack`, so Engram needs a public address with HTTPS. An installation at `http://localhost:8080` cannot receive anything. For a test you can put a tunnel in front of it. Install Engram with the address of that tunnel as `ENGRAM_URL`.
+Slack sends messages to `https://your-address/hooks/slack`, so Engram needs a public address with HTTPS. An installation at `http://localhost:8080` cannot receive anything. For a test you can put a tunnel in front of it, as the [test plan](test-environment.md) shows.
 
 ## 2. Make the app in Slack
 
@@ -22,9 +22,13 @@ Slack sends messages to `https://your-address/hooks/slack`, so Engram needs a pu
 
 A second admin approves the connection under **People and access**, **Requests**.
 
-## 3. Add the AI key
+## 3. Choose the AI models
 
-Make a key with a spending limit in the [Claude Console](https://platform.claude.com). A system admin adds it under **Sources**, **AI model**. A second admin approves it. Until then, messages wait.
+Under **Sources**, **AI models**, a system admin connects a provider: Anthropic, OpenAI, xAI, Groq, your own server, or another provider with an API like the one of OpenAI. Use a key with a spending limit. A second admin approves it.
+
+At the start, all work goes to Anthropic. To change that, choose a provider and model for each of the three kinds of work. Engram tries the model first, and a second admin approves it. Until all three have a connected provider, messages wait.
+
+A model on the same machine as Engram has the address `http://host.docker.internal:<port>/v1`.
 
 Engram has a monthly limit of its own: $100 at the start, in the setting `ai.monthly_limit_usd`. At that amount it stops reading, and messages wait until the next month.
 
