@@ -1,12 +1,12 @@
 name: Add a test case
-description: Give a message, and say what Engram should learn from it. No code needed.
+description: Give a message, and say what Mineness should learn from it. No code needed.
 title: "Test case: "
 labels: [test case, good first issue]
 body:
   - type: markdown
     attributes:
       value: |
-        Test cases show whether the AI reads well. Invent everything: people, companies and facts. See the [test sets](https://github.com/noah-support/Engram-Brain/blob/main/tests/sets/README.md) for examples.
+        Test cases show whether the AI reads well. Invent everything: people, companies and facts. See the [test sets](https://github.com/noah-support/Mineness/blob/main/tests/sets/README.md) for examples.
   - type: textarea
     id: message
     attributes:
@@ -22,7 +22,7 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: What should Engram learn?
+      label: What should Mineness learn?
       description: Write “nothing” if the message holds no knowledge.
       placeholder: The project Nova belongs to the client Alderbrook.
     validations: { required: true }

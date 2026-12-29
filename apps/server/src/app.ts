@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import * as cortex from '@engram/association-cortex';
+import * as cortex from '@mineness/association-cortex';
 import {
   Allowed,
   access,
@@ -12,7 +12,7 @@ import {
   type PasswordLogin,
   safePath,
   scim,
-} from '@engram/barrier';
+} from '@mineness/barrier';
 import {
   type Database,
   type KeyStore,
@@ -21,9 +21,9 @@ import {
   type Tx,
   version,
   type Who,
-} from '@engram/brainstem';
-import { Refused } from '@engram/connector-kit';
-import * as hippocampus from '@engram/hippocampus';
+} from '@mineness/brainstem';
+import { Refused } from '@mineness/connector-kit';
+import * as hippocampus from '@mineness/hippocampus';
 import {
   accessTo,
   knowsPrice,
@@ -32,9 +32,9 @@ import {
   tryModel,
   WorkSettings,
   works,
-} from '@engram/orchestrator';
-import * as recall from '@engram/recall';
-import { connections, type Thalamus } from '@engram/senses';
+} from '@mineness/orchestrator';
+import * as recall from '@mineness/recall';
+import { connections, type Thalamus } from '@mineness/senses';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -643,7 +643,7 @@ export function createApp(p: Parts) {
     await as(c, (tx) => hippocampus.saveAttribute(tx, param(c), input));
     return c.json({ ok: true });
   });
-  // What Engram learned
+  // What Mineness learned
   app.get('/api/memories', async (c) => {
     const q = z
       .object({ search: z.string().max(200).default(''), entity: id.optional() })
@@ -727,7 +727,7 @@ export function createApp(p: Parts) {
       }),
     );
     const app = p.thalamus.connector(input.system);
-    if (!app) return c.json({ error: 'Engram has no connector for this app yet' }, 400);
+    if (!app) return c.json({ error: 'Mineness has no connector for this app yet' }, 400);
     let secret: unknown;
     try {
       secret = JSON.parse(input.secret);
@@ -828,7 +828,7 @@ export function createApp(p: Parts) {
       const refused = `The provider refused this model (${status})${reason ? `. It says: ${reason}` : ''}`;
       return c.json({ error: status ? refused : 'The provider cannot be reached' }, 400);
     }
-    if (!fits) return c.json({ error: 'This model does not answer in the form that Engram needs' }, 400);
+    if (!fits) return c.json({ error: 'This model does not answer in the form that Mineness needs' }, 400);
     return c.json({ result: await change(c, `ai.work.${work}`, value, reason) });
   });
   admin.post('/connections/:id/status', async (c) => {

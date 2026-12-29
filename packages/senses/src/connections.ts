@@ -1,4 +1,4 @@
-import type { Tx } from '@engram/brainstem';
+import type { Tx } from '@mineness/brainstem';
 
 export const list = (tx: Tx) => tx.rows('select * from senses.connection_state()');
 export const spaces = (tx: Tx, id: string) =>

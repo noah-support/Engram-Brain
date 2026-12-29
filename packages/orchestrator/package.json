@@ -1,5 +1,5 @@
 {
-  "name": "@engram/orchestrator",
+  "name": "@mineness/orchestrator",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "@ai-sdk/openai": "4.0.145",
     "@ai-sdk/openai-compatible": "3.0.112",
     "@ai-sdk/xai": "5.0.70",
-    "@engram/brainstem": "workspace:^",
+    "@mineness/brainstem": "workspace:^",
     "ai": "7.1.21",
     "zod": "4.6.7"
   }

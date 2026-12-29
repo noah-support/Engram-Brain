@@ -20,7 +20,7 @@ async function files(folder: string): Promise<string[]> {
 for (const [module, may] of Object.entries(allowed))
   for (const file of await files(`packages/${module}/src`)) {
     const code = await readFile(file, 'utf8');
-    for (const [, other, deep] of code.matchAll(/from '@engram\/([a-z-]+)(\/[^']*)?'/g)) {
+    for (const [, other, deep] of code.matchAll(/from '@mineness\/([a-z-]+)(\/[^']*)?'/g)) {
       if (!may.includes(other!)) problems.push(`${file} may not use ${other}`);
       if (deep) problems.push(`${file} reaches inside ${other}`);
     }
@@ -29,10 +29,10 @@ for (const [module, may] of Object.entries(allowed))
         problems.push(`${file} reaches outside its module: ${path}`);
   }
 for (const file of await files('apps/portal/src'))
-  if (/from '@engram\//.test(await readFile(file, 'utf8')))
+  if (/from '@mineness\//.test(await readFile(file, 'utf8')))
     problems.push(`${file}: the portal only talks to the web API`);
 for (const file of await files('connectors'))
-  for (const [, other] of (await readFile(file, 'utf8')).matchAll(/from '@engram\/([a-z-]+)'/g))
+  for (const [, other] of (await readFile(file, 'utf8')).matchAll(/from '@mineness\/([a-z-]+)'/g))
     if (other !== 'connector-kit')
       problems.push(`${file}: a connector may only use the connector kit, not ${other}`);
 if (problems.length) {

@@ -57,7 +57,7 @@ for (const system of readdirSync(folder)) {
         ])
           refuse({ ...good.headers, [name]: bad });
     });
-    test('a message has everything Engram needs', () => {
+    test('a message has everything Mineness needs', () => {
       const m = item(receive('message', 'The go-live is 14 March.'));
       expect(m.text).toBe('The go-live is 14 March.');
       expect(m.space).toBe(examples.openSpace);

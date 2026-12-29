@@ -1,12 +1,12 @@
 name: Request or build a connector
-description: Connect another app to Engram.
+description: Connect another app to Mineness.
 title: "Connector: "
 labels: [connector, needs triage]
 body:
   - type: markdown
     attributes:
       value: |
-        Slack is built and HubSpot is next. The [connector guide](https://github.com/noah-support/Engram-Brain/blob/main/docs/connectors/BUILDING.md) explains every step.
+        Slack is built and HubSpot is next. The [connector guide](https://github.com/noah-support/Mineness/blob/main/docs/connectors/BUILDING.md) explains every step.
   - type: input
     id: app
     attributes:

@@ -1,5 +1,5 @@
 {
-  "name": "@engram/connector-example",
+  "name": "@mineness/connector-example",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@engram/connector-kit": "workspace:^",
+    "@mineness/connector-kit": "workspace:^",
     "zod": "4.6.7"
   }
 }

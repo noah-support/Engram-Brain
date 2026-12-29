@@ -1,4 +1,4 @@
-# The standard installation. Start it with the "engram" command, which makes the settings first.
+# The standard installation. Start it with the "mineness" command, which makes the settings first.
 name: ${ENGRAM_PROJECT:-engram}
 
 x-logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }

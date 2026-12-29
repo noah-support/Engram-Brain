@@ -32,7 +32,7 @@ const key = process.env.ENGRAM_AI_KEY;
 if (process.argv.includes('--help') || !key) {
   console.log(`Usage: ENGRAM_AI_KEY=... node tests/evaluate.ts [--limit=100] [--max-usd=1]
   [--read=anthropic:claude-haiku-5-5] [--main=anthropic:claude-sonnet-5-6] [--url=https://.../v1]
-Both models use the same key. Add the price for a model that Engram does not know: --read=own:qwen3@0/0
+Both models use the same key. Add the price for a model that Mineness does not know: --read=own:qwen3@0/0
 Sends invented messages to the AI provider and compares the answers. Stops when the cost reaches the maximum.`);
   process.exit(key ? 0 : 1);
 }

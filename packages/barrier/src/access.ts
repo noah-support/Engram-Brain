@@ -1,4 +1,4 @@
-import type { Tx } from '@engram/brainstem';
+import type { Tx } from '@mineness/brainstem';
 
 export const me = (tx: Tx) => tx.value('select barrier.whoami()');
 

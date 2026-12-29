@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thank you for reporting this. Everything here is public, so use invented data only.
-        Can this bug show someone information they may not see? Then [report it privately](https://github.com/noah-support/Engram-Brain/security/advisories/new).
+        Can this bug show someone information they may not see? Then [report it privately](https://github.com/noah-support/Mineness/security/advisories/new).
   - type: textarea
     id: happened
     attributes:
@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: Run `git rev-parse --short HEAD` in the folder of Engram.
+      description: Run `git rev-parse --short HEAD` in the folder of Mineness.
       placeholder: e79d99b
     validations: { required: true }
   - type: input

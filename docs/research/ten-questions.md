@@ -1,6 +1,6 @@
 # The first ten questions
 
-Engram must answer these questions from daily work correctly. The list is a draft until a week of real questions has been collected.
+Mineness must answer these questions from daily work correctly. The list is a draft until a week of real questions has been collected.
 
 | # | Question | Needs |
 | --- | --- | --- |

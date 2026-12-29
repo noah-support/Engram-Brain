@@ -1,5 +1,5 @@
 {
-  "name": "@engram/barrier",
+  "name": "@mineness/barrier",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@engram/brainstem": "workspace:^",
+    "@mineness/brainstem": "workspace:^",
     "jose": "^6.3.1",
     "nodemailer": "11.4.1",
     "openid-client": "6.9.1",

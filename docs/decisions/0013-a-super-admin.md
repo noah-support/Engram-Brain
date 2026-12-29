@@ -21,4 +21,4 @@ A super admin does not read everything automatically. They first give themselves
 
 - One stolen or misused account of a super admin opens every region. Everything done without a second person is in the audit log as `alone.`, and the log cannot be changed. But nobody is asked first.
 - A super admin can look up what one person read, for one day, with a reason that stays in the log. Employees see this in their account. Check it with your works council or lawyer before using real data.
-- When the last super admin leaves, whoever runs the server names a new one with `./engram super-admin`.
+- When the last super admin leaves, whoever runs the server names a new one with `./mineness super-admin`.

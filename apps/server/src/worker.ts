@@ -1,8 +1,8 @@
-import { MailSettings, mailer, syncDirectory } from '@engram/barrier';
-import { Database, loadConfig, product, version } from '@engram/brainstem';
-import { modelFrom, Reader, Worker } from '@engram/orchestrator';
-import { mailNews } from '@engram/recall';
-import { closeUnchecked, syncAll } from '@engram/senses';
+import { MailSettings, mailer, syncDirectory } from '@mineness/barrier';
+import { Database, loadConfig, product, version } from '@mineness/brainstem';
+import { modelFrom, Reader, Worker } from '@mineness/orchestrator';
+import { mailNews } from '@mineness/recall';
+import { closeUnchecked, syncAll } from '@mineness/senses';
 import { connectors, directoryFrom, openParts } from './parts.ts';
 
 const config = loadConfig();

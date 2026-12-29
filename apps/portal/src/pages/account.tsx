@@ -22,9 +22,9 @@ const news: Record<string, string> = {
   now_owner: 'You now own a region, and decide who may read it',
   now_admin: 'You are now an admin',
   suggestion: 'Someone suggested a change to a text of yours',
-  paused: 'Engram stopped reading, because an admin paused it',
+  paused: 'Mineness stopped reading, because an admin paused it',
   secret_found:
-    'Someone posted a password, key or card number. Engram did not keep it, but the app still shows it.',
+    'Someone posted a password, key or card number. Mineness did not keep it, but the app still shows it.',
 };
 
 export function Account() {
@@ -177,7 +177,7 @@ export function Account() {
         <Section title={t('Privacy')}>
           <p className="max-w-[62ch] text-muted">
             {t(
-              'Engram records which knowledge you open and when, for security only. It is never used to judge you, and looking up one person needs a reason that stays in the log. Only the super admin can do that without a second person.',
+              'Mineness records which knowledge you open and when, for security only. It is never used to judge you, and looking up one person needs a reason that stays in the log. Only the super admin can do that without a second person.',
             )}
           </p>
         </Section>

@@ -1,5 +1,5 @@
 {
-  "name": "@engram/senses",
+  "name": "@mineness/senses",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@engram/brainstem": "workspace:^",
-    "@engram/connector-kit": "workspace:^"
+    "@mineness/brainstem": "workspace:^",
+    "@mineness/connector-kit": "workspace:^"
   }
 }

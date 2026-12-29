@@ -1,6 +1,6 @@
 // The first load test: invented messages from a company of 10,000 people, at 150 events a second.
 // Run with: node tests/load.ts        It uses a database of its own and takes about a minute.
-// Reading uses a pretend model that answers at once, so this measures Engram and not the AI provider.
+// Reading uses a pretend model that answers at once, so this measures Mineness and not the AI provider.
 import { serve } from '@hono/node-server';
 import { sign } from '../connectors/slack/src/examples.ts';
 import { Database } from '../packages/brainstem/src/index.ts';
@@ -64,7 +64,7 @@ await q(
 await q(`select senses.refresh_access($1)`, [conn]);
 await q(`update senses.connection_space set catch_up_from = null`);
 
-// What Engram already knows.
+// What Mineness already knows.
 await q(`alter table hippocampus.memory disable trigger user`);
 await q(
   `insert into hippocampus.entity (entity_type_id, name) select (select id from hippocampus.entity_type where name = 'Project'), 'Project ' || g from generate_series(1, 20000) g`,

@@ -60,7 +60,7 @@ export function Sources() {
             {list.length === 0 && (
               <Empty title={t('No apps yet')}>
                 {t(
-                  'Engram learns from the apps your company already uses. An admin connects one, and a second admin or the super admin approves it.',
+                  'Mineness learns from the apps your company already uses. An admin connects one, and a second admin or the super admin approves it.',
                 )}
               </Empty>
             )}
@@ -149,7 +149,7 @@ function Ai() {
             <>
               <p className="mb-4 max-w-prose text-muted">
                 {t(
-                  'Engram sends the text of messages in linked channels to these models to find facts in it. With your own server, the text stays in the company.',
+                  'Mineness sends the text of messages in linked channels to these models to find facts in it. With your own server, the text stays in the company.',
                 )}
               </p>
               {waits && (
@@ -269,7 +269,7 @@ function Provider({ id, done }: { id: string; done: () => void }) {
               <Sure
                 title={t('Disconnect this provider?')}
                 text={t(
-                  'Engram deletes the key. Messages wait until every kind of work has a connected provider again. Facts stay.',
+                  'Mineness deletes the key. Messages wait until every kind of work has a connected provider again. Facts stay.',
                 )}
                 yes={t('Disconnect')}
                 path={`/admin/ai/providers/${id}`}
@@ -306,7 +306,7 @@ function ProviderForm({ id, done }: { id: string; done: () => void }) {
       {id === 'openrouter' && (
         <p className="text-muted">
           {t(
-            'OpenRouter passes text on to other companies that run the models. Engram only allows those that do not keep it.',
+            'OpenRouter passes text on to other companies that run the models. Mineness only allows those that do not keep it.',
           )}
         </p>
       )}
@@ -371,7 +371,7 @@ function WorkForm({
     >
       <p className="text-muted">
         {t(works.find(([w]) => w === id)![2])}{' '}
-        {t('Before saving, Engram asks the model one small invented question to see whether it works.')}
+        {t('Before saving, Mineness asks the model one small invented question to see whether it works.')}
       </p>
       <Select
         label={t('Provider')}
@@ -438,7 +438,7 @@ function Connect({ done }: { done: () => void }) {
     >
       <p className="text-muted">
         {t(
-          'Slack is the first app. Engram reads public channels, and private channels where a member adds it. It never reads direct messages, group messages or files.',
+          'Slack is the first app. Mineness reads public channels, and private channels where a member adds it. It never reads direct messages, group messages or files.',
         )}
       </p>
       <Load path="/admin/apps/slack">
@@ -529,7 +529,7 @@ function Detail({ c }: { c: Data }) {
         <h3>{t('Which part belongs to which region')}</h3>
         <p className="mt-1 mb-4 text-muted">
           {t(
-            'Engram only reads parts that are linked to a region. The most precise link wins, and a part can belong to more than one region.',
+            'Mineness only reads parts that are linked to a region. The most precise link wins, and a part can belong to more than one region.',
           )}
         </p>
         <Load path={`/admin/connections/${c.id}`}>
@@ -549,7 +549,7 @@ function Detail({ c }: { c: Data }) {
                     <Sure
                       title={t('Remove this link?')}
                       text={t(
-                        'Engram stops reading this part, and deletes the facts that only came from here.',
+                        'Mineness stops reading this part, and deletes the facts that only came from here.',
                       )}
                       yes={t('Remove link')}
                       path={`/admin/bindings/${b.id}`}
@@ -623,7 +623,7 @@ function Channels({ id, value, onChange }: { id: string; value: string; onChange
           hint={
             d.spaces.length
               ? t(
-                  'A private channel is only here when someone added the app to it. Its members have to know that Engram reads along.',
+                  'A private channel is only here when someone added the app to it. Its members have to know that Mineness reads along.',
                 )
               : t('The list appears within a minute after the app is approved.')
           }

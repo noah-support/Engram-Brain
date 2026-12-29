@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm dev:db
-      - run: pnpm --filter @engram/portal build
+      - run: pnpm --filter @mineness/portal build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
   install:

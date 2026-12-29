@@ -231,7 +231,7 @@ export function Ask({ done }: { done: () => void }) {
         long
         label={t('What do you want to know, and why?')}
         hint={t(
-          'An admin finds the right owner, who decides. For safety, Engram never says whether something exists.',
+          'An admin finds the right owner, who decides. For safety, Mineness never says whether something exists.',
         )}
         value={words}
         onChange={setWords}

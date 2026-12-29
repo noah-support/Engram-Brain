@@ -21,7 +21,7 @@ import {
 
 const Center = ({ title, children }: { title: string; children: ReactNode }) => {
   useEffect(() => {
-    document.title = `${title} · Engram`;
+    document.title = `${title} · Mineness`;
   }, [title]);
   return (
     <main className="mx-auto grid min-h-full max-w-xl content-center px-5 py-12">
@@ -39,19 +39,19 @@ export function SignIn() {
   const state = useQuery(get('/setup'));
   if (state.data?.password)
     return (
-      <Center title={t('Sign in to Engram')}>
+      <Center title={t('Sign in to Mineness')}>
         <PasswordSignIn mail={state.data.mail} back={back} />
       </Center>
     );
   return (
-    <Center title={t('Sign in to Engram')}>
+    <Center title={t('Sign in to Mineness')}>
       {problem && (
         <p role="alert" className="mb-5 border-y py-4 text-bad">
           {problem}
         </p>
       )}
       <p className="mb-6 text-muted">
-        {t('Use the account you also use for your work email. Engram has no passwords of its own.')}
+        {t('Use the account you also use for your work email. Mineness has no passwords of its own.')}
       </p>
       <div>
         <Button
@@ -91,7 +91,7 @@ function PasswordSignIn({ mail, back, setup }: { mail: boolean; back?: string; s
                 email: f.email,
               })
             : t(
-                'This installation does not send mail. Ask the person who runs the server for your code. They run: ./engram sign-in-code {email}',
+                'This installation does not send mail. Ask the person who runs the server for your code. They run: ./mineness sign-in-code {email}',
                 { email: f.email },
               )}
         </p>
@@ -281,13 +281,13 @@ export function Setup() {
   const check = useSend((r) =>
     r.valid
       ? setStep(2)
-      : setWrong(t('This code is not valid. Make a new one on the server with: engram setup-code')),
+      : setWrong(t('This code is not valid. Make a new one on the server with: mineness setup-code')),
   );
   const enter = useSend((r) => location.assign(r.to));
   const connect = useSend(() => enter.mutate({ path: '/auth/setup', body: { code } }));
   if (state.data && !state.data.needsAdmin)
     return (
-      <Center title={t('Engram is already set up')}>
+      <Center title={t('Mineness is already set up')}>
         <p>
           <Link to="/sign-in" className="text-primary underline">
             {t('Go to sign in')}
@@ -297,7 +297,7 @@ export function Setup() {
     );
   if (step === 1)
     return (
-      <Center title={t('Welcome to Engram')}>
+      <Center title={t('Welcome to Mineness')}>
         <p className="mb-6 text-muted">
           {t('The installation showed a one-time code. It proves that you manage this server.')}
         </p>
@@ -352,7 +352,7 @@ export function Setup() {
     );
   return (
     <Center title={t('Connect your company login')}>
-      <p className="mb-6 text-muted">{t('People sign in to Engram with the account they already have.')}</p>
+      <p className="mb-6 text-muted">{t('People sign in to Mineness with the account they already have.')}</p>
       <Form
         label={t('Continue')}
         send={
@@ -572,11 +572,11 @@ export function Status() {
     <Center
       title={
         q.error
-          ? t('Engram does not answer')
+          ? t('Mineness does not answer')
           : !q.data
             ? t('Status')
             : down
-              ? t('Part of Engram does not work')
+              ? t('Part of Mineness does not work')
               : t('Everything works')
       }
     >

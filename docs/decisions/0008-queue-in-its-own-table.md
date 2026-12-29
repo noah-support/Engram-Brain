@@ -19,7 +19,7 @@ The queue is the table `senses.job`. The worker takes a row with `for update ski
 A queue in Redis is faster, but speed is not the limit here. One message takes seconds of AI time. In the load test the table took in 150 messages a second.
 
 - Saving a message in PostgreSQL and adding it to Redis are two steps. After a crash between them, a message is never read, or the queue points to a message that does not exist.
-- A second service needs its own backup, password, updates and monitoring at every company that installs Engram.
+- A second service needs its own backup, password, updates and monitoring at every company that installs Mineness.
 - The queue holds no text, only the ID of a message.
 
 Redis becomes sensible when the queue slows down the database, or when many servers do background work. All code that takes work from the queue is in `packages/orchestrator/src/worker.ts` and a few database functions, so it can be replaced.

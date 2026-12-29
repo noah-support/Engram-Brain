@@ -4,7 +4,7 @@ Checked on 27 December 2026, from the public repositories and README files. We d
 
 The question was whether something already combines four things: self-hosted, a fixed formula that settles conflicts, human edits that always win, and a source for every fact.
 
-| Product | Licence | Close to Engram | Difference |
+| Product | Licence | Close to Mineness | Difference |
 | --- | --- | --- | --- |
 | [Onyx](https://github.com/onyx-dot-app/onyx) | MIT, with separate enterprise folders | Self-hosted, many connectors, takes over permissions, MCP server | Searches documents. Its README describes no settled facts |
 | [GBrain](https://github.com/garrytan/gbrain) | MIT | Self-hosted, permissions per page, handles corrections | Built on Markdown pages for agents |

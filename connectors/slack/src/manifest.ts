@@ -1,13 +1,13 @@
 // What a company pastes in Slack to make its own internal app. It only asks for rights to read.
 export const manifest = (url: string) => ({
   display_information: {
-    name: 'Engram',
+    name: 'Mineness',
     description: 'Turns what is said in linked channels into knowledge with sources. Only reads.',
     background_color: '#0b6e78',
   },
   features: {
     bot_user: {
-      display_name: 'Engram',
+      display_name: 'Mineness',
       always_online: true,
     },
   },

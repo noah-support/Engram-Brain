@@ -25,4 +25,4 @@ These sets were drafted by an AI model and **have not been checked by people yet
 
 ## Passwords and keys
 
-The keys, passwords and card numbers in these files are fake. They are there to test that Engram blacks them out.
+The keys, passwords and card numbers in these files are fake. They are there to test that Mineness blacks them out.

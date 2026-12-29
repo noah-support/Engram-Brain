@@ -1,4 +1,4 @@
-import type { Tx } from '@engram/brainstem';
+import type { Tx } from '@mineness/brainstem';
 
 export async function types(tx: Tx) {
   const list = await tx.rows(

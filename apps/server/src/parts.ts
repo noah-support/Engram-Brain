@@ -1,8 +1,8 @@
 import { access, readFile } from 'node:fs/promises';
-import { type Directory, googleDirectory, Login, microsoftDirectory, PasswordLogin } from '@engram/barrier';
-import { type Config, createLog, Database, FileKeyStore, type KeyStore, product } from '@engram/brainstem';
-import slack from '@engram/connector-slack';
-import { registry } from '@engram/senses';
+import { type Directory, googleDirectory, Login, microsoftDirectory, PasswordLogin } from '@mineness/barrier';
+import { type Config, createLog, Database, FileKeyStore, type KeyStore, product } from '@mineness/brainstem';
+import slack from '@mineness/connector-slack';
+import { registry } from '@mineness/senses';
 import { z } from 'zod';
 
 /** The apps that can be connected. */

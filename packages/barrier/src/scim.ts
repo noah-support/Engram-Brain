@@ -1,4 +1,4 @@
-import type { Database, Tx } from '@engram/brainstem';
+import type { Database, Tx } from '@mineness/brainstem';
 import { z } from 'zod';
 
 /**

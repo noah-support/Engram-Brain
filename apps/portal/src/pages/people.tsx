@@ -571,7 +571,7 @@ function Everyone({ canInvite }: { canInvite: boolean }) {
           <p className="text-muted">
             {t(
               me.test_sign_in
-                ? 'After this, the person opens Engram, chooses “New here, or forgot your password?” and makes a password.'
+                ? 'After this, the person opens Mineness, chooses “New here, or forgot your password?” and makes a password.'
                 : 'People appear by themselves when they sign in, or through the company directory. Add someone only when you need them earlier.',
             )}
           </p>

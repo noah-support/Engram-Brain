@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Read [PARTNERS.md](https://github.com/noah-support/Engram-Brain/blob/main/PARTNERS.md) first. This page is public, so leave out anything confidential. You can also write to cesar@noah.support.
+        Read [PARTNERS.md](https://github.com/noah-support/Mineness/blob/main/PARTNERS.md) first. This page is public, so leave out anything confidential. You can also write to cesar@noah.support.
   - type: input
     id: company
     attributes:
@@ -31,7 +31,7 @@ body:
         - label: Hosting and maintenance
         - label: Training and support
         - label: Connectors
-        - label: Help with building Engram itself
+        - label: Help with building Mineness itself
   - type: textarea
     id: about
     attributes:

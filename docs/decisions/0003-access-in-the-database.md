@@ -18,4 +18,4 @@ Checks in application code only. Simpler and easier to test, but every new query
 
 ## Price
 
-Queries are harder to write and can be slower. Keyword ranking uses word statistics over all rows, also hidden ones. Engram therefore never shows raw search scores, and the leak test covers this.
+Queries are harder to write and can be slower. Keyword ranking uses word statistics over all rows, also hidden ones. Mineness therefore never shows raw search scores, and the leak test covers this.

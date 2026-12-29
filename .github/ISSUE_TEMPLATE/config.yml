@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Ask a question
-    url: https://github.com/noah-support/Engram-Brain/discussions/categories/q-a
+    url: https://github.com/noah-support/Mineness/discussions/categories/q-a
     about: Something is unclear, or you need help with the installation.
   - name: Share an early idea
-    url: https://github.com/noah-support/Engram-Brain/discussions/categories/ideas
+    url: https://github.com/noah-support/Mineness/discussions/categories/ideas
     about: You want to think out loud first. A clear proposal can go in an issue.
   - name: Report a security problem privately
-    url: https://github.com/noah-support/Engram-Brain/security/advisories/new
+    url: https://github.com/noah-support/Mineness/security/advisories/new
     about: Never use a public issue for this. Only the maintainers can read your report.

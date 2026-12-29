@@ -9,7 +9,7 @@ import {
   reader,
   type Space,
   Wait,
-} from '@engram/connector-kit';
+} from '@mineness/connector-kit';
 import { z } from 'zod';
 import { manifest } from './manifest.ts';
 

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The [to-do list](https://github.com/noah-support/Engram-Brain/blob/main/docs/ROADMAP.md) shows what is already planned. Is your idea still open? Start in [Discussions](https://github.com/noah-support/Engram-Brain/discussions/categories/ideas).
+        The [to-do list](https://github.com/noah-support/Mineness/blob/main/docs/ROADMAP.md) shows what is already planned. Is your idea still open? Start in [Discussions](https://github.com/noah-support/Mineness/discussions/categories/ideas).
   - type: textarea
     id: problem
     attributes:
@@ -30,9 +30,9 @@ body:
       options:
         - label: Only code decides what is true and who may see it, never an AI model.
           required: true
-        - label: Engram does not judge people.
+        - label: Mineness does not judge people.
           required: true
-        - label: Engram only reads connected apps. It never changes anything in them.
+        - label: Mineness only reads connected apps. It never changes anything in them.
           required: true
   - type: checkboxes
     id: help

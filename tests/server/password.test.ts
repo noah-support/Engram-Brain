@@ -36,7 +36,7 @@ async function join_(email: string, password = secret, more = {}) {
 }
 const wrongOf = (code: string) => (code === '000000' ? '000001' : '000000');
 
-/** Runs commands the way the "engram" script does. */
+/** Runs commands the way the "mineness" script does. */
 const run =
   (database: string, folder: string) =>
   (args: string[], input = '') => {
@@ -266,10 +266,10 @@ test('mail goes out through a real connection, and never unencrypted to another 
   await new Promise<void>((done) => server.listen(0, '0.0.0.0', done));
   const { port } = server.address() as { port: number };
   try {
-    const s = { port, user: '', from: 'engram@example.com' };
+    const s = { port, user: '', from: 'mineness@example.com' };
     const local = mailer({ ...s, host: '127.0.0.1' }, '');
     await local.check();
-    await local.send('ann@example.com', 'Engram: your code', 'Your code is 123456.');
+    await local.send('ann@example.com', 'Mineness: your code', 'Your code is 123456.');
     expect(heard.join('')).toMatch(/RCPT TO:<ann@example.com>[\s\S]*123456/);
     heard.length = 0;
     const far = mailer({ ...s, host: '0.0.0.0' }, '');

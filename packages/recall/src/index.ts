@@ -1,4 +1,4 @@
-import type { Database, Row, Tx } from '@engram/brainstem';
+import type { Database, Row, Tx } from '@mineness/brainstem';
 
 export const dashboard = (tx: Tx, region: string | null) => tx.value('select recall.dashboard($1)', [region]);
 export const notifications = (tx: Tx) =>
@@ -28,7 +28,7 @@ const mailTexts: Record<string, [subject: string, text: string, page: string]> =
     '/account',
   ],
 };
-/** Sends news by mail. The mail never says what it is about, because a mailbox has other rules than Engram. */
+/** Sends news by mail. The mail never says what it is about, because a mailbox has other rules than Mineness. */
 export async function mailNews(
   db: Database,
   parts: {

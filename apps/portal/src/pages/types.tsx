@@ -21,9 +21,9 @@ import {
 } from '../ui.tsx';
 
 const levels: [string, string, string][] = [
-  ['full', 'Full', 'Engram keeps the whole fact.'],
-  ['state', 'State', 'Engram keeps a short note, with the time it was true.'],
-  ['pointer', 'Pointer', 'Engram only knows in which app to look. Use this for amounts and other details.'],
+  ['full', 'Full', 'Mineness keeps the whole fact.'],
+  ['state', 'State', 'Mineness keeps a short note, with the time it was true.'],
+  ['pointer', 'Pointer', 'Mineness only knows in which app to look. Use this for amounts and other details.'],
 ];
 const kinds: [string, string][] = [
   ['record', 'A recorded fact'],
@@ -50,7 +50,7 @@ export function Types() {
     <Page
       title={t('Types')}
       intro={t(
-        'The kinds of things Engram knows. Everyone in the company uses the same words, and so do agents.',
+        'The kinds of things Mineness knows. Everyone in the company uses the same words, and so do agents.',
       )}
       actions={
         may && (
@@ -161,7 +161,7 @@ function TypeDetail({ type, types }: { type: Data; types: Data[] }) {
     <>
       <p className="mb-6 text-muted">{type.definition}</p>
       <div className="mb-2 flex items-center">
-        <h3 className="flex-1">{t('What Engram keeps about it')}</h3>
+        <h3 className="flex-1">{t('What Mineness keeps about it')}</h3>
         {type.can_manage && (
           <Button
             onClick={() =>
@@ -286,7 +286,7 @@ function Attribute({ type, types, a, done }: { type: Data; types: Data[]; a: Dat
         options={kinds.map(([k, v]) => [k, t(v)])}
       />
       <Select
-        label={t('How much does Engram keep?')}
+        label={t('How much does Mineness keep?')}
         hint={t(levels.find((l) => l[0] === f.keep_level)![2])}
         value={f.keep_level}
         onChange={set('keep_level')}

@@ -8,7 +8,7 @@ import {
   type Person,
   reader,
   type Space,
-} from '@engram/connector-kit';
+} from '@mineness/connector-kit';
 import { z } from 'zod';
 
 /** One record as the app sends it. Check everything that comes from outside. */

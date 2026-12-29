@@ -30,7 +30,7 @@ export async function testServer(url = 'http://localhost:8080', fetcher?: typeof
     db,
     keys,
     masterKey,
-    product: 'Engram',
+    product: 'Mineness',
     send: async (to, _, text) => {
       mails.push({ to, text });
     },

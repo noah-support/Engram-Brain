@@ -261,7 +261,7 @@ test('news: who has to decide hears it, also by mail, and marking it as read wor
   const mails: [string, string, string][] = [];
   const tell = async (send = async (...m: [string, string, string]) => void mails.push(m)) => {
     await worker.as({}, (tx) => tx.rows('select brainstem.notify_people()'));
-    await mailNews(worker, { url: 'https://engram.example.com', product: 'Engram', send });
+    await mailNews(worker, { url: 'https://mineness.example.com', product: 'Mineness', send });
   };
   try {
     // Earlier tests made news as well.
@@ -271,7 +271,7 @@ test('news: who has to decide hears it, also by mail, and marking it as read wor
     });
     await tell();
     const ask = mails.find(([to, subject]) => to === 'ann@example.com' && /decision/.test(subject))!;
-    expect(ask[2]).toContain('https://engram.example.com/people?tab=requests');
+    expect(ask[2]).toContain('https://mineness.example.com/people?tab=requests');
     expect(ask.join()).not.toMatch(/Support|bob/);
     const before = mails.length;
     await tell();
