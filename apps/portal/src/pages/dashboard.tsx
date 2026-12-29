@@ -45,7 +45,7 @@ export function Dashboard() {
                 ] as const
               ).map(([k, name]) => (
                 <div key={k} className="border-border p-5 not-last:border-r">
-                  <dd className="font-tech text-[30px] leading-tight tabular-nums">{number(d[k])}</dd>
+                  <dd className="text-[32px] leading-tight font-medium tabular-nums">{number(d[k])}</dd>
                   <dt className="text-muted">{t(name)}</dt>
                 </div>
               ))}

@@ -10,9 +10,9 @@ The portal had soft teal colours, round corners and a book typeface. It should f
 
 - Black, white and one blue. Blue marks what is live, selected or a link. Red and amber stay for problems and warnings only. There is no green: what works well is blue.
 - Black is the look for everyone who has not chosen one. Light, and the same as the device, stay as choices on the account page.
-- Saira for titles, navigation and buttons, in capitals for short labels only. Hanken Grotesk for everything that people read.
+- One typeface, Barlow, whose shapes come from road signs and instruments. Capitals for page titles and short labels only.
 - Square corners and thin lines instead of cards and shadows.
-- A new logo: an M with one point above its centre.
+- A new logo: an M cut from two solid shapes, in one colour, so that it stays clear at the size of a browser tab.
 
 ## Price
 

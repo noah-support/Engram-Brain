@@ -26,7 +26,7 @@ const Center = ({ title, children }: { title: string; children: ReactNode }) => 
   return (
     <main className="horizon mx-auto grid min-h-full max-w-xl content-center px-5 py-12">
       <div className="mb-6">
-        <Logo size={44} />
+        <Logo size={56} />
       </div>
       <h1 className="mb-6">{title}</h1>
       {children}

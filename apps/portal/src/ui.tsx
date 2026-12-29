@@ -274,7 +274,7 @@ export const Chip = ({
 export const Avatar = ({ name, size = 34 }: { name: string; size?: number }) => (
   <span
     aria-hidden
-    className="grid shrink-0 place-items-center rounded-full border border-foreground font-tech text-xs font-semibold"
+    className="grid shrink-0 place-items-center rounded-full border border-foreground text-xs font-semibold"
     style={{ width: size, height: size }}
   >
     {name
