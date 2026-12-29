@@ -27,18 +27,9 @@ import { Avatar, Problem, Toasts, useSend } from './ui.tsx';
 
 const Me = createContext<Data>(null);
 export const useMe = () => useContext(Me);
-export const Logo = ({ size = 27 }: { size?: number }) => (
-  <svg
-    viewBox="0 0 32 32"
-    width={size}
-    height={size}
-    aria-hidden
-    fill="none"
-    stroke="var(--primary)"
-    strokeWidth="3.4"
-    strokeLinecap="round"
-  >
-    <path d="M6.5 24.5V13.25a4.75 4.75 0 0 1 9.5 0V24.5M16 13.25a4.75 4.75 0 0 1 9.5 0V24.5" />
+export const Logo = ({ size = 34 }: { size?: number }) => (
+  <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden fill="var(--foreground)">
+    <path d="M0 25 9 7h7.5l-9 18zM11.5 25l9-18H28l-9 18zM24.5 7H32v18h-7.5z" />
   </svg>
 );
 
@@ -91,7 +82,7 @@ function Shell() {
     { to: '/people', text: t('People and access'), Icon: Users, show: true, n: me.data.to_decide },
   ] as const;
   const item =
-    'flex items-center gap-3 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-hover hover:text-foreground aria-[current=page]:bg-soft aria-[current=page]:text-primary max-md:flex-1 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:text-[11px] h-[42px] max-md:h-13';
+    'relative flex items-center gap-2.5 rounded-lg px-3 font-medium text-muted transition-colors hover:bg-hover hover:text-foreground aria-[current=page]:bg-soft aria-[current=page]:text-foreground aria-[current=page]:[&_svg]:text-primary md:caps max-md:flex-1 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:text-[11px] h-[42px] max-md:h-13';
   return (
     <Me.Provider value={me.data}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3">
@@ -100,11 +91,11 @@ function Shell() {
       <div className="grid h-full max-md:grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[224px_minmax(0,1fr)]">
         <nav
           aria-label={t('Main')}
-          className="flex gap-0.5 border-border bg-card max-md:order-2 max-md:border-t max-md:p-1 md:flex-col md:border-r md:px-3 md:py-4"
+          className="flex gap-0.5 border-border bg-background max-md:order-2 max-md:border-t max-md:p-1 md:flex-col md:border-r md:px-3 md:py-4"
         >
           <Link
             to="/explore"
-            className="mb-4 flex items-center gap-2.5 px-2.5 py-1 font-read text-[21px] font-medium max-md:hidden"
+            className="mb-4 flex items-center gap-3 px-2.5 py-1 text-lg font-semibold tracking-[.2em] uppercase max-md:hidden"
           >
             <Logo />
             Mineness
@@ -120,7 +111,10 @@ function Shell() {
                 <span className="max-w-full truncate">{text}</span>
               </Link>
             ))}
-          <Link to="/account" className={`${item} md:mt-auto md:h-14`}>
+          <Link
+            to="/account"
+            className={`${item} md:mt-auto md:h-14 md:font-sans md:text-base md:tracking-normal md:normal-case`}
+          >
             <Avatar name={me.data.name} size={30} />
             <span className="max-w-full truncate max-md:hidden">{me.data.name}</span>
             <span className="md:hidden">{t('You')}</span>
@@ -142,7 +136,7 @@ function Shell() {
 
 const Count = ({ n, label, on = false }: { n: number; label: string; on?: boolean }) => (
   <span
-    className={`grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] text-on-primary ${on ? 'absolute -top-2 -right-2.5' : 'md:ml-auto'}`}
+    className={`grid h-[18px] min-w-[18px] place-items-center rounded-sm bg-primary px-1 text-[11px] text-on-primary ${on ? 'absolute -top-2 -right-2.5' : 'max-md:absolute max-md:top-0.5 max-md:right-0.5 md:ml-auto'}`}
   >
     <span aria-hidden>{n > 99 ? '99+' : n}</span>
     <span className="sr-only">{label}</span>

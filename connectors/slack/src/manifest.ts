@@ -3,7 +3,7 @@ export const manifest = (url: string) => ({
   display_information: {
     name: 'Mineness',
     description: 'Turns what is said in linked channels into knowledge with sources. Only reads.',
-    background_color: '#0b6e78',
+    background_color: '#000000',
   },
   features: {
     bot_user: {

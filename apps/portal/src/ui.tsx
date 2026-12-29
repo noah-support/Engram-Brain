@@ -27,11 +27,12 @@ export function Button({
       {...rest}
       disabled={rest.disabled || busy}
       className={cx(
-        'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border px-4 font-medium whitespace-nowrap transition active:scale-[.98] disabled:opacity-55',
-        look === 'main' && 'border-primary bg-primary text-on-primary hover:brightness-110',
-        look === 'plain' && 'border-border bg-card hover:bg-hover',
+        'inline-flex h-10 shrink-0 items-center justify-center gap-2 caps rounded-lg border px-4 font-medium whitespace-nowrap transition active:scale-[.98] disabled:opacity-55',
+        look === 'main' &&
+          'border-foreground bg-foreground text-background hover:border-primary hover:bg-primary hover:text-on-primary',
+        look === 'plain' && 'border-field hover:bg-hover',
         look === 'bare' && 'border-transparent hover:bg-hover',
-        look === 'bad' && 'border-border bg-card text-bad hover:bg-hover',
+        look === 'bad' && 'border-field text-bad hover:bg-hover',
         className,
       )}
     >
@@ -273,7 +274,7 @@ export const Chip = ({
 export const Avatar = ({ name, size = 34 }: { name: string; size?: number }) => (
   <span
     aria-hidden
-    className="grid shrink-0 place-items-center rounded-full bg-soft text-xs font-semibold text-primary"
+    className="grid shrink-0 place-items-center rounded-full border border-foreground text-xs font-semibold"
     style={{ width: size, height: size }}
   >
     {name
@@ -306,7 +307,7 @@ export const Tabs = ({
         aria-current={v === value ? 'true' : undefined}
         onClick={() => onChange(v)}
         className={cx(
-          '-mb-px border-b-2 py-2.5 font-medium whitespace-nowrap',
+          'caps -mb-px border-b-2 py-2.5 font-medium whitespace-nowrap',
           v === value
             ? 'border-primary text-foreground'
             : 'border-transparent text-muted hover:text-foreground',
