@@ -1,4 +1,4 @@
-import type { Tx } from '@engram/brainstem';
+import type { Tx } from '@mineness/brainstem';
 
 export const slotTypes = ['knowledge', 'skill', 'rule', 'case', 'people', 'goal', 'vocabulary'] as const;
 

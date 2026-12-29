@@ -1,5 +1,5 @@
 import { createHash, hkdfSync, randomBytes } from 'node:crypto';
-import type { Database, KeyStore, Who } from '@engram/brainstem';
+import type { Database, KeyStore, Who } from '@mineness/brainstem';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import * as oidc from 'openid-client';
 import { z } from 'zod';

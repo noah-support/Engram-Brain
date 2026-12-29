@@ -17,7 +17,7 @@ export interface Item {
   version: string;
   /** The channel, folder or other part that an admin links to a region. */
   space: string;
-  /** Set when the app says so with the item. Engram then checks who the members are before it reads. */
+  /** Set when the app says so with the item. Mineness then checks who the members are before it reads. */
   isPrivate?: boolean;
   /** What belongs together, such as a thread. The AI reads it as one conversation. */
   contextRef?: string;
@@ -68,7 +68,7 @@ export interface Connector<Secret = any> {
   guideVersion: number;
   secret: z.ZodType<Secret>;
   recordTypes: Record<string, { rank: SourceRank; lane: Lane }>;
-  /** What an admin pastes in the app to give Engram its rights, when the app supports that. */
+  /** What an admin pastes in the app to give Mineness its rights, when the app supports that. */
   manifest?(url: string): string;
   /** A greeting the app sends before it is connected. Holds no data, so it needs no signature. */
   greeting?(request: Request): string | undefined;

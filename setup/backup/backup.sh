@@ -54,7 +54,7 @@ case "${1:-loop}" in
   now) now ;;
   check) check ;;
   restore)
-    # Only while the database is stopped. "engram restore" takes care of that.
+    # Only while the database is stopped. "mineness restore" takes care of that.
     if [ -n "${2:-}" ]; then pgbackrest --stanza=engram --delta --recovery-option="$get" --type=time --target="$2" --target-action=promote restore
     else pgbackrest --stanza=engram --delta --recovery-option="$get" restore; fi ;;
   loop)

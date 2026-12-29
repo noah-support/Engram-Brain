@@ -1,9 +1,9 @@
 // Invented messages from a command, for testing without a connected app. They take the same way as a message from
 // Slack: the same checks, the same queue and the same AI. Only the app itself is missing.
 import { readFile } from 'node:fs/promises';
-import type { Database, Tx } from '@engram/brainstem';
-import type { Change } from '@engram/connector-kit';
-import { refresh, take } from '@engram/senses';
+import type { Database, Tx } from '@mineness/brainstem';
+import type { Change } from '@mineness/connector-kit';
+import { refresh, take } from '@mineness/senses';
 
 const kinds = { recordTypes: { message: { rank: 'message', lane: 'fast' } } } as const;
 const channels = [
@@ -77,7 +77,7 @@ const steps: Record<string, Step> = {
     title: 'A password',
     in: 'project-nova',
     text: 'The password is Test-1234-Example',
-    must: 'Bob gets news under the account page. The password is nowhere in Engram.',
+    must: 'Bob gets news under the account page. The password is nowhere in Mineness.',
   },
   '9': {
     title: 'An order to the AI',
@@ -87,7 +87,7 @@ const steps: Record<string, Step> = {
   },
 };
 const help = [
-  'Use: ./engram practice <what>',
+  'Use: ./mineness practice <what>',
   '',
   ...Object.entries(steps)
     .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
@@ -136,7 +136,7 @@ async function open(db: Database, regionName?: string): Promise<string> {
         `select p.id from barrier.principal p join barrier.principal_role pr on pr.principal_id = p.id
          join barrier.role r on r.id = pr.role_id where r.kind = 'super_admin' and p.status = 'active' order by p.id limit 1`,
       );
-      if (!owner) throw new Stop('There is nobody here yet. Run ./engram test-people first.');
+      if (!owner) throw new Stop('There is nobody here yet. Run ./mineness test-people first.');
       const app = await tx.value(
         `insert into barrier.principal (type, name) values ('app', 'Practice messages') returning id`,
       );
@@ -154,7 +154,7 @@ async function open(db: Database, regionName?: string): Promise<string> {
       );
       if (!region)
         throw new Stop(
-          `There is no region called ${wanted}. Make it in the portal, or use another one: ./engram practice link "<region>"`,
+          `There is no region called ${wanted}. Make it in the portal, or use another one: ./mineness practice link "<region>"`,
         );
       await tx.rows('delete from senses.region_binding where connection_id = $1', [connection]);
       for (const c of channels.filter((x) => x.linked))
@@ -250,10 +250,10 @@ async function result(db: Database, connection: string, ref: string, say: Say) {
       ),
     );
     if (refused) throw new Refused('The AI provider did not answer the question. This is why:');
-    if (now.status === 'failed') return say('Reading failed. See: ./engram logs worker');
+    if (now.status === 'failed') return say('Reading failed. See: ./mineness logs worker');
     if (Date.now() >= until)
       return say(
-        'Still waiting for the AI. Is every kind of work connected under Sources, AI models? See also: ./engram logs worker',
+        'Still waiting for the AI. Is every kind of work connected under Sources, AI models? See also: ./mineness logs worker',
       );
     await new Promise((done) => setTimeout(done, 1000));
   }
@@ -271,8 +271,8 @@ async function run(db: Database, args: string[], say: Say) {
   const test = await db.as({}, (tx) =>
     tx.value(`select value ->> 'kind' = 'password' from brainstem.setting where key = 'login'`),
   );
-  if (!test) throw new Stop('This only works on a test installation. First run: ./engram test-people');
-  if (what === 'link' && !rest[0]) throw new Stop('Use: ./engram practice link "<region>"');
+  if (!test) throw new Stop('This only works on a test installation. First run: ./mineness test-people');
+  if (what === 'link' && !rest[0]) throw new Stop('Use: ./mineness practice link "<region>"');
   const connection = await open(db, what === 'link' ? rest.join(' ') : undefined);
   const send = (change: Change) => db.as({}, (tx) => take(tx, kinds, connection, [change], 'fast'));
 
@@ -303,7 +303,7 @@ async function run(db: Database, args: string[], say: Say) {
     const [channel = '', name = '', ...words] = rest;
     const space = channel.replace(/^#/, '');
     if (!channels.some((c) => c.ref === space) || !name || !words.length)
-      throw new Stop('Use: ./engram practice say project-nova ann "The text"');
+      throw new Stop('Use: ./mineness practice say project-nova ann "The text"');
     const author = await db.as({}, (tx) => person(tx, name));
     const ref = newRef('say');
     await send(message({ ref, space, author: author.id, text: words.join(' ') }));
@@ -321,17 +321,19 @@ async function run(db: Database, args: string[], say: Say) {
     const old = await db.as({}, (tx) => last(tx, connection, step?.deletes ?? 'say'));
     if (!old)
       throw new Stop(
-        step ? `First run: ./engram practice ${step.deletes}` : 'You have no message to delete.',
+        step ? `First run: ./mineness practice ${step.deletes}` : 'You have no message to delete.',
       );
     await send({ type: 'removed', externalRef: old.ref });
     say('The message is deleted, and so are its facts.');
   } else {
     const group = step ? (step.edits ?? what) : 'say';
     const text = step?.text ?? rest.join(' ');
-    if (!text) throw new Stop('Use: ./engram practice edit "The new text"');
+    if (!text) throw new Stop('Use: ./mineness practice edit "The new text"');
     const old = await db.as({}, (tx) => last(tx, connection, group));
     if (!old && (!step || step.edits))
-      throw new Stop(step ? `First run: ./engram practice ${step.edits}` : 'You have no message to change.');
+      throw new Stop(
+        step ? `First run: ./mineness practice ${step.edits}` : 'You have no message to change.',
+      );
     const author = old?.author?.replace(/^person:/, '') ?? (await db.as({}, (tx) => person(tx, 'ann'))).id;
     // Running a step again changes the same message, so that it never stands there twice.
     const ref = old?.ref ?? newRef(group);

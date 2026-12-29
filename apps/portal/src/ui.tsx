@@ -186,7 +186,7 @@ export const Page = ({
   children: ReactNode;
 }) => {
   useEffect(() => {
-    document.title = `${title} · Engram`;
+    document.title = `${title} · Mineness`;
   }, [title]);
   return (
     <div className="mx-auto max-w-5xl px-4 pt-7 pb-20 md:px-9">

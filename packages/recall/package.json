@@ -1,5 +1,5 @@
 {
-  "name": "@engram/recall",
+  "name": "@mineness/recall",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@engram/brainstem": "workspace:^"
+    "@mineness/brainstem": "workspace:^"
   }
 }

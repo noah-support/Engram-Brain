@@ -52,7 +52,7 @@ export function Facts() {
   return (
     <Page
       title={t('Facts')}
-      intro={t('What Engram read in the apps of your company. Every fact shows who said it, and where.')}
+      intro={t('What Mineness read in the apps of your company. Every fact shows who said it, and where.')}
     >
       <SearchBox value={words} onChange={setWords} label={t('Search by word, person, client or project')} />
       <div className="mt-5">

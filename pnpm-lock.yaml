@@ -105,31 +105,31 @@ importers:
 
   apps/server:
     dependencies:
-      '@engram/association-cortex':
+      '@mineness/association-cortex':
         specifier: workspace:^
         version: link:../../packages/association-cortex
-      '@engram/barrier':
+      '@mineness/barrier':
         specifier: workspace:^
         version: link:../../packages/barrier
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../../packages/brainstem
-      '@engram/connector-kit':
+      '@mineness/connector-kit':
         specifier: workspace:^
         version: link:../../packages/connector-kit
-      '@engram/connector-slack':
+      '@mineness/connector-slack':
         specifier: workspace:^
         version: link:../../connectors/slack
-      '@engram/hippocampus':
+      '@mineness/hippocampus':
         specifier: workspace:^
         version: link:../../packages/hippocampus
-      '@engram/orchestrator':
+      '@mineness/orchestrator':
         specifier: workspace:^
         version: link:../../packages/orchestrator
-      '@engram/recall':
+      '@mineness/recall':
         specifier: workspace:^
         version: link:../../packages/recall
-      '@engram/senses':
+      '@mineness/senses':
         specifier: workspace:^
         version: link:../../packages/senses
       '@hono/node-server':
@@ -147,7 +147,7 @@ importers:
 
   connectors/example:
     dependencies:
-      '@engram/connector-kit':
+      '@mineness/connector-kit':
         specifier: workspace:^
         version: link:../../packages/connector-kit
       zod:
@@ -156,7 +156,7 @@ importers:
 
   connectors/slack:
     dependencies:
-      '@engram/connector-kit':
+      '@mineness/connector-kit':
         specifier: workspace:^
         version: link:../../packages/connector-kit
       zod:
@@ -165,13 +165,13 @@ importers:
 
   packages/association-cortex:
     dependencies:
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
 
   packages/barrier:
     dependencies:
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
       jose:
@@ -207,7 +207,7 @@ importers:
 
   packages/hippocampus:
     dependencies:
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
 
@@ -228,7 +228,7 @@ importers:
       '@ai-sdk/xai':
         specifier: 5.0.70
         version: 5.0.70(zod@4.6.7)
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
       ai:
@@ -240,16 +240,16 @@ importers:
 
   packages/recall:
     dependencies:
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
 
   packages/senses:
     dependencies:
-      '@engram/brainstem':
+      '@mineness/brainstem':
         specifier: workspace:^
         version: link:../brainstem
-      '@engram/connector-kit':
+      '@mineness/connector-kit':
         specifier: workspace:^
         version: link:../connector-kit
 

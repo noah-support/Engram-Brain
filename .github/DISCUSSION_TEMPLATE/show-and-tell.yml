@@ -1,7 +1,7 @@
 body:
   - type: markdown
     attributes:
-      value: Show what you made or learned with Engram. Use invented data in text and in screenshots.
+      value: Show what you made or learned with Mineness. Use invented data in text and in screenshots.
   - type: textarea
     id: show
     attributes:

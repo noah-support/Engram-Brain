@@ -9,7 +9,7 @@ COPY packages packages
 COPY connectors connectors
 RUN pnpm install --frozen-lockfile
 COPY apps apps
-RUN pnpm --filter @engram/portal build
+RUN pnpm --filter @mineness/portal build
 
 FROM node:24-trixie-slim AS runtime
 WORKDIR /engram
@@ -20,7 +20,7 @@ COPY apps/server apps/server
 COPY tests/sets/reading.jsonl tests/sets/
 COPY packages packages
 COPY connectors connectors
-RUN pnpm install --frozen-lockfile --prod --filter '@engram/server...'
+RUN pnpm install --frozen-lockfile --prod --filter '@mineness/server...'
 
 FROM node:24-trixie-slim
 ENV NODE_ENV=production

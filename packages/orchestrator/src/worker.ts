@@ -1,5 +1,5 @@
 // Takes items from the queue and reads them, a few at a time.
-import type { Database } from '@engram/brainstem';
+import type { Database } from '@mineness/brainstem';
 import type { Reader } from './read.ts';
 
 export class Worker {

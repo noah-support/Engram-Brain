@@ -1,10 +1,10 @@
 # Security
 
-Engram Brain brings a company's knowledge together in one place. We therefore take every report seriously.
+Mineness brings a company's knowledge together in one place. We therefore take every report seriously.
 
 ## Report a problem privately
 
-Do not open a public issue for a security problem. Use the **Report a vulnerability** button on the [Security page](https://github.com/noah-support/Engram-Brain/security/advisories/new) of this repository. Only the maintainers can read that report.
+Do not open a public issue for a security problem. Use the **Report a vulnerability** button on the [Security page](https://github.com/noah-support/Mineness/security/advisories/new) of this repository. Only the maintainers can read that report.
 
 Please include:
 
@@ -22,6 +22,6 @@ At least two maintainers can respond to reports. We confirm that we received you
 
 There is no release yet. Until the first one, only the latest code on the `main` branch is supported, and it is not ready for real company data.
 
-## Problems at a company that uses Engram
+## Problems at a company that uses Mineness
 
-Each company runs its own Engram. If you find a problem in one company's installation, such as a setting that is wrong, report it to that company.
+Each company runs its own Mineness. If you find a problem in one company's installation, such as a setting that is wrong, report it to that company.

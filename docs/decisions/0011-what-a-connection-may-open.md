@@ -9,7 +9,7 @@ An admin can link a whole app to a region. A private channel that is added to th
 ## Decision
 
 - A link to the whole app, or to a kind of record, never covers a private space. Each private space needs its own link.
-- When a message says that its channel is private and Engram does not know that yet, the message is not saved. Engram first asks the app who the members are.
+- When a message says that its channel is private and Mineness does not know that yet, the message is not saved. Mineness first asks the app who the members are.
 - When a link is removed, everything that came only from that part is deleted.
 - When the app has not answered for two days, everybody loses access to what came from it, until it answers again.
 

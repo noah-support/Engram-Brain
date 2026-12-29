@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { loadConfig } from '@engram/brainstem';
-import { Thalamus } from '@engram/senses';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { loadConfig } from '@mineness/brainstem';
+import { Thalamus } from '@mineness/senses';
 import { createApp } from './app.ts';
 import { connectors, openParts } from './parts.ts';
 

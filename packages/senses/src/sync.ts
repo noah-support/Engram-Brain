@@ -1,6 +1,6 @@
 // Keeps up with a connected app: who is in it, who may see what, and what was missed.
-import type { Database, KeyStore, Row } from '@engram/brainstem';
-import { NoAccess, type OpenApp, Wait } from '@engram/connector-kit';
+import type { Database, KeyStore, Row } from '@mineness/brainstem';
+import { NoAccess, type OpenApp, Wait } from '@mineness/connector-kit';
 import { type Connectors, type Lane, take } from './thalamus.ts';
 
 export interface SyncParts {

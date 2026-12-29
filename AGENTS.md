@@ -4,7 +4,7 @@ Read this before you change anything. People should follow it too.
 
 ## What this is
 
-Engram Brain turns messages, documents and records of a company into knowledge with sources. Security is the point of the product: a leak between regions is the worst thing that can happen.
+Mineness turns messages, documents and records of a company into knowledge with sources. Security is the point of the product: a leak between regions is the worst thing that can happen.
 
 ## Rules that never bend
 
@@ -14,7 +14,7 @@ Engram Brain turns messages, documents and records of a company into knowledge w
 4. The web server never writes to a table that controls access or knowledge. It calls a function in the database that checks the rights and writes the audit log in the same transaction.
 5. Something that is hidden gets the same answer as something that does not exist.
 6. No text of messages, names, addresses or keys in logs, errors, events or notifications. Use an ID.
-7. Engram never judges people and never writes to a connected app.
+7. Mineness never judges people and never writes to a connected app.
 8. Only invented data in tests and examples.
 
 ## Where things are
@@ -41,7 +41,7 @@ Access rules are in `packages/brainstem/migrations`. A migration that has been r
 ```sh
 pnpm install
 pnpm dev:db                               # a test database in Docker
-pnpm --filter @engram/portal build        # the browser test needs it
+pnpm --filter @mineness/portal build      # the browser test needs it
 pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test
 ```
 

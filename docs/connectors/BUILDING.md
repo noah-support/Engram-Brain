@@ -2,15 +2,15 @@
 
 **Version 1.** A connector says in `guideVersion` which version of this guide it follows.
 
-This is the fixed way to add an app to Engram, for people and for AI agents. The complete example is Slack: its [sheet](slack.md) and its [code](../../connectors/slack/src/index.ts).
+This is the fixed way to add an app to Mineness, for people and for AI agents. The complete example is Slack: its [sheet](slack.md) and its [code](../../connectors/slack/src/index.ts).
 
-A connector only translates. It turns what an app sends into items that look the same for every app. It does not save, decide what is true, or decide who may see something. It may only import `@engram/connector-kit` and `zod`.
+A connector only translates. It turns what an app sends into items that look the same for every app. It does not save, decide what is true, or decide who may see something. It may only import `@mineness/connector-kit` and `zod`.
 
 ## The twelve steps
 
 ### 1. Check
 
-Search the [issues](https://github.com/noah-support/Engram-Brain/issues) for the app, and open one if there is none. Check that the app has an official API, that its terms allow this use, and that an app can get rights to read only. Stop when one of these is missing.
+Search the [issues](https://github.com/noah-support/Mineness/issues) for the app, and open one if there is none. Check that the app has an official API, that its terms allow this use, and that an app can get rights to read only. Stop when one of these is missing.
 
 ### 2. Describe
 
@@ -50,7 +50,7 @@ Something without knowledge is `noise` with a reason. Check everything that come
 
 ### 7. Match fields
 
-For records with fields, the sheet says which field belongs to which attribute, and how much Engram keeps. Amounts and personal details stay in the app. Choose the source rank in `recordTypes`: `system` only for a system that is the official place for that information.
+For records with fields, the sheet says which field belongs to which attribute, and how much Mineness keeps. Amounts and personal details stay in the app. Choose the source rank in `recordTypes`: `system` only for a system that is the official place for that information.
 
 > [!NOTE]
 > Fields that go straight to an attribute, without AI, follow with the HubSpot connector. Until then, only text is read.

@@ -1,6 +1,6 @@
 // Signing in with an address, a password and a code by mail. Only meant for testing.
 import { createHmac, randomBytes, randomInt, scrypt } from 'node:crypto';
-import type { Database, KeyStore } from '@engram/brainstem';
+import type { Database, KeyStore } from '@mineness/brainstem';
 import { createTransport } from 'nodemailer';
 import { z } from 'zod';
 import { hash, hashCode, LoginError, newToken } from './login.ts';

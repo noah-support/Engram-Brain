@@ -1,6 +1,6 @@
 // Run inside the worker, because only that part has both the keys and a way to the AI provider.
-import { Database, FileKeyStore, loadConfig } from '@engram/brainstem';
-import { checkModels } from '@engram/orchestrator';
+import { Database, FileKeyStore, loadConfig } from '@mineness/brainstem';
+import { checkModels } from '@mineness/orchestrator';
 
 const names = { read: 'Read messages', choose: 'Choose between names', judge: 'Compare facts' };
 const config = loadConfig();
@@ -21,7 +21,7 @@ try {
     if (c.reason) console.log(`  It says: ${c.reason}`);
   }
   if (checked.some((c) => c.noCredit))
-    console.log('Add credit or raise the limit at the provider. Engram goes on by itself after that.');
+    console.log('Add credit or raise the limit at the provider. Mineness goes on by itself after that.');
   if (checked.some((c) => c.result !== 'works')) process.exitCode = 1;
 } finally {
   await db.close();

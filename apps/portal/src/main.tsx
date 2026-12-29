@@ -38,7 +38,7 @@ export const Logo = ({ size = 27 }: { size?: number }) => (
     strokeWidth="3.4"
     strokeLinecap="round"
   >
-    <path d="M9.5 16H27.5A11.5 11.5 0 1 0 23.2 25" />
+    <path d="M6.5 24.5V13.25a4.75 4.75 0 0 1 9.5 0V24.5M16 13.25a4.75 4.75 0 0 1 9.5 0V24.5" />
   </svg>
 );
 
@@ -107,7 +107,7 @@ function Shell() {
             className="mb-4 flex items-center gap-2.5 px-2.5 py-1 font-read text-[21px] font-medium max-md:hidden"
           >
             <Logo />
-            Engram
+            Mineness
           </Link>
           {links
             .filter((l) => l.show)

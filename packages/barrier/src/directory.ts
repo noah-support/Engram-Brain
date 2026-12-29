@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import type { Database } from '@engram/brainstem';
+import type { Database } from '@mineness/brainstem';
 import { z } from 'zod';
 
 /** A direct look at the company directory, every few minutes, for when SCIM is slow or not available. */

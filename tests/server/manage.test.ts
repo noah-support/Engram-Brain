@@ -22,7 +22,7 @@ afterAll(async () => {
   await Promise.all([s.stop(), other.stop(), rm(folder, { recursive: true })]);
 });
 
-/** Runs a command the way the "engram" script does. */
+/** Runs a command the way the "mineness" script does. */
 function manage(args: string[], input = '') {
   const child = spawn(process.execPath, ['apps/server/src/manage.ts', ...args], {
     env: {

@@ -4,7 +4,7 @@
 
 ## Context
 
-Companies must be able to install Engram easily, and outsiders should be able to build connectors. Most waiting time comes from AI models and the database.
+Companies must be able to install Mineness easily, and outsiders should be able to build connectors. Most waiting time comes from AI models and the database.
 
 ## Decision
 

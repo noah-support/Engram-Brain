@@ -45,7 +45,7 @@ export function Schema() {
 function Inner({ s }: { s: Data }) {
   const [adding, setAdding] = useState(false);
   useEffect(() => {
-    document.title = `${s.name} · Engram`;
+    document.title = `${s.name} · Mineness`;
   }, [s.name]);
   return (
     <div className="mx-auto flex max-w-5xl gap-12 px-4 pt-7 pb-24 md:px-9">
@@ -230,7 +230,7 @@ function Slot({ slot, suggestions }: { slot: Data; suggestions: Data[] }) {
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Lock size={14} aria-hidden />
-            {t('Written by {name}, {when}. Engram does not change this text by itself.', {
+            {t('Written by {name}, {when}. Mineness does not change this text by itself.', {
               name: slot.locked_by ?? t('a colleague'),
               when: ago(slot.locked_at).toLowerCase(),
             })}
@@ -241,7 +241,7 @@ function Slot({ slot, suggestions }: { slot: Data; suggestions: Data[] }) {
               className="font-medium text-primary underline"
               onClick={() => act.mutate({ path: `/slots/${slot.id}/release` })}
             >
-              {t('Let Engram keep it up to date')}
+              {t('Let Mineness keep it up to date')}
             </button>
           )}
         </div>

@@ -36,8 +36,8 @@ Read rights only, for contacts, companies and deals. Notes and emails need their
 
 ## Receiving
 
-- Events arrive in batches. HubSpot does not promise an order, so Engram sorts by `occurredAt`.
-- `eventId` is not guaranteed to be unique, so it cannot recognise a duplicate by itself. Engram uses the object, the property and `occurredAt`.
+- Events arrive in batches. HubSpot does not promise an order, so Mineness sorts by `occurredAt`.
+- `eventId` is not guaranteed to be unique, so it cannot recognise a duplicate by itself. Mineness uses the object, the property and `occurredAt`.
 - Every request is checked for its signature.
 
 ## Limits
@@ -48,7 +48,7 @@ HubSpot sends at most 10 requests at a time by default. It retries up to 10 time
 
 - **Edits:** a new version for each changed field.
 - **Deletions:** both the normal and the privacy deletion event remove the data. They can arrive in any order.
-- **Merged records:** the event names the winner and the merged records. Engram links the entities, so the merge can be undone.
+- **Merged records:** the event names the winner and the merged records. Mineness links the entities, so the merge can be undone.
 - **Person, system or agent:** `changeSource` tells where a change came from. HubSpot lists custom agents and its customer agent as separate sources.
 
 ## Open questions

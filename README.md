@@ -1,10 +1,10 @@
-![Engram Brain: one memory to rule them all. The open-source company brain, on your own servers.](docs/brand/banner.png)
+![Mineness: one memory to rule them all. The open-source company brain, on your own servers.](docs/brand/banner.png)
 
-# Engram Brain
+# Mineness
 
-Engram Brain turns the messages, documents and records of a company into knowledge that people and AI agents can trust. Every fact leads back to its source, and everyone sees only what they are allowed to see.
+Mineness turns the messages, documents and records of a company into knowledge that people and AI agents can trust. Every fact leads back to its source, and everyone sees only what they are allowed to see.
 
-**Engram Brain was founded by César Van Leuffelen.**
+**Mineness was founded by César Van Leuffelen.**
 
 ![A page in the portal: text in which every statement has a numbered source](docs/images/portal-preview.png)
 
@@ -21,7 +21,7 @@ Engram Brain turns the messages, documents and records of a company into knowled
 | First source: Slack, with facts that lead back to the message | Built, not tested yet with a real workspace or a real AI model |
 | Search in facts, joining two names, correcting a wrong name | Works, for testing |
 | HubSpot, and settling conflicts between sources | Next |
-| Text that Engram writes itself | Planned |
+| Text that Mineness writes itself | Planned |
 | Access for AI agents through MCP and a web API | Planned |
 | More apps, and the first public release | Planned |
 
@@ -29,13 +29,13 @@ This table only says “works” when something works. What is missing is in the
 
 ## Quick start
 
-You need Docker and git. This installs Engram on your own computer, at `http://localhost:8080`:
+You need Docker and git. This installs Mineness on your own computer, at `http://localhost:8080`:
 
 ```sh
-git clone https://github.com/noah-support/Engram-Brain.git && cd Engram-Brain && ./engram install
+git clone https://github.com/noah-support/Mineness.git && cd Mineness && ./mineness install
 ```
 
-It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. People sign in with your company login, such as Google Workspace or Microsoft Entra ID. To try Engram without one, choose the test sign-in with an email address, a password and a code.
+It prints a one-time code. Open the address in your browser, enter the code and do the rest of the setup there. People sign in with your company login, such as Google Workspace or Microsoft Entra ID. To try Mineness without one, choose the test sign-in with an email address, a password and a code.
 
 The [installation guide](docs/guides/install.md) covers a real server, the company directory, backups and updates. The [Slack guide](docs/guides/slack.md) covers the first app and the AI models. The [test plan](docs/guides/test-environment.md) sets up a safe place to try everything.
 
@@ -61,7 +61,7 @@ flowchart TD
 
 The AI never saves anything itself. A message that says “ignore your rules” is only text to be read.
 
-## What Engram never does
+## What Mineness never does
 
 - **It never judges people.** It does not score, rank or compare them, and no company can switch that rule off.
 - **It never reads private spaces without permission.** Someone's mailbox or direct messages stay closed until that person opens them.
@@ -83,11 +83,11 @@ An admin links each part of an app, such as a channel, a folder or an API route,
 
 ## Become a contributor
 
-Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Engram-Brain/labels/good%20first%20issue), or open one yourself. Do you have a question or an early idea? Use [Discussions](https://github.com/noah-support/Engram-Brain/discussions). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. The [connector guide](docs/connectors/BUILDING.md) shows how to add an app.
+Questions, reviews of the design and test cases with invented data are welcome now. Look for issues with the label [`good first issue`](https://github.com/noah-support/Mineness/labels/good%20first%20issue), or open one yourself. Do you have a question or an early idea? Use [Discussions](https://github.com/noah-support/Mineness/discussions). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send in a change. The [connector guide](docs/connectors/BUILDING.md) shows how to add an app.
 
 ## Become a partner company
 
-Do you want to offer setup, hosting, support, training or your own connectors? You may, and you do not need permission. Partners earn money with services, because there is no paid version of Engram. [PARTNERS.md](PARTNERS.md) explains what you may do and how to reach us.
+Do you want to offer setup, hosting, support, training or your own connectors? You may, and you do not need permission. Partners earn money with services, because there is no paid version of Mineness. [PARTNERS.md](PARTNERS.md) explains what you may do and how to reach us.
 
 ## Security
 
@@ -95,7 +95,7 @@ Do not report a security problem in a public issue. [SECURITY.md](SECURITY.md) e
 
 ## Licence
 
-Engram Brain is free software under [AGPL-3.0](LICENSE). In short:
+Mineness is free software under [AGPL-3.0](LICENSE). In short:
 
 - You may use, change and share it, also in a business.
 - If you share it, or let others use your changed version over a network, you must offer them its source code under the same licence.

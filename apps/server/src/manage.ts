@@ -1,4 +1,4 @@
-// Commands for the person who runs the server. Used by the "engram" command of the installation.
+// Commands for the person who runs the server. Used by the "mineness" command of the installation.
 import { randomInt } from 'node:crypto';
 import { text as input } from 'node:stream/consumers';
 import {
@@ -11,8 +11,15 @@ import {
   mailer,
   newSignInCode,
   storePassword,
-} from '@engram/barrier';
-import { Database, databaseUsers, FileKeyStore, loadConfig, migrate, setPasswords } from '@engram/brainstem';
+} from '@mineness/barrier';
+import {
+  Database,
+  databaseUsers,
+  FileKeyStore,
+  loadConfig,
+  migrate,
+  setPasswords,
+} from '@mineness/brainstem';
 import pg from 'pg';
 import { practice } from './practice.ts';
 
@@ -200,13 +207,13 @@ switch (command) {
     }
     for (const p of people) console.log(`${p.email}   ${p.password}`);
     console.log('\nWrite these passwords down: they are not shown again. Only use this for testing.');
-    console.log(`Make the code for each sign-in with: ./engram sign-in-code ${people[0]!.email}`);
+    console.log(`Make the code for each sign-in with: ./mineness sign-in-code ${people[0]!.email}`);
     break;
   }
   case 'practice': {
     const db = new Database(owner, { max: 2 });
     try {
-      // The engram command asks the provider for the reason after a 4.
+      // The mineness command asks the provider for the reason after a 4.
       process.exitCode = { done: 0, stopped: 2, refused: 4 }[await practice(db, args, console.log)];
     } finally {
       await db.close();

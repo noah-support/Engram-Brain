@@ -17,14 +17,14 @@ What is not built yet, and in which phase it follows. The state of what does exi
 
 - [ ] Weigh the evidence, so that facts become confirmed, disputed or outdated. Until then every fact says “Not confirmed yet”
 - [ ] HubSpot, including fields that go straight to an attribute without AI
-- [ ] Stop on its own when Engram does five times more than normal
+- [ ] Stop on its own when Mineness does five times more than normal
 - [ ] Search by meaning, next to search by word
 - [ ] A second model that takes over when the first one refuses or is down. Off by default, because the text then goes to another provider
 - [ ] Emergency access for one hour, in the portal
 
 ## Phase 4: writing
 
-- [ ] Slots and schemas that Engram writes itself, with undo first
+- [ ] Slots and schemas that Mineness writes itself, with undo first
 
 ## Phase 5: agents
 

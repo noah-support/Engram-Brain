@@ -1,6 +1,6 @@
 // Invented data for the standard tests.
 import { createHmac } from 'node:crypto';
-import type { Examples } from '@engram/connector-kit';
+import type { Examples } from '@mineness/connector-kit';
 
 const signingSecret = 'invented-signing-secret';
 export const sign = (body: string, now: Date, key = signingSecret) => {

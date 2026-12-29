@@ -1,6 +1,6 @@
 // Receives what the apps send. Everything goes through the same steps, whatever app it comes from.
-import type { Database, KeyStore, Tx } from '@engram/brainstem';
-import { type Change, type Connector, Refused, type Request } from '@engram/connector-kit';
+import type { Database, KeyStore, Tx } from '@mineness/brainstem';
+import { type Change, type Connector, Refused, type Request } from '@mineness/connector-kit';
 import { hideSecrets } from './secrets.ts';
 
 export type Connectors = Record<string, Connector>;

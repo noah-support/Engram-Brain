@@ -1,5 +1,5 @@
 // Takes one item through the steps from text to memory. The AI handles language, code handles every decision.
-import type { Database, Row } from '@engram/brainstem';
+import type { Database, Row } from '@mineness/brainstem';
 import type { Call, Model, Question } from './model.ts';
 import {
   asData,

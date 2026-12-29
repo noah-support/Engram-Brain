@@ -23,7 +23,7 @@ let chrome: Browser;
 const problems: string[] = [];
 
 beforeAll(async () => {
-  if (!existsSync(dist)) throw new Error('Build the portal first: pnpm --filter @engram/portal build');
+  if (!existsSync(dist)) throw new Error('Build the portal first: pnpm --filter @mineness/portal build');
   s = await testServer(url);
   const page = await readFile(`${dist}/index.html`, 'utf8');
   s.app.use('/*', serveStatic({ root: dist, index: 'none' }));
