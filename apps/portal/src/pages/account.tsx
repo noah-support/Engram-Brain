@@ -33,7 +33,7 @@ export function Account() {
   const act = useSend();
   const read = useSend();
   const out = useSend(() => location.assign('/sign-in'));
-  const [look, choose] = useState<string>(me.preferences.look ?? 'system');
+  const [look, choose] = useState<string>(me.preferences.look ?? 'dark');
   return (
     <Page
       title={t('Your account')}
@@ -107,9 +107,9 @@ export function Account() {
               act.mutate({ method: 'PATCH', path: '/me/preferences', body: { look: v } });
             }}
             options={[
-              ['system', t('Same as my device')],
-              ['light', t('Light')],
               ['dark', t('Dark')],
+              ['light', t('Light')],
+              ['system', t('Same as my device')],
             ]}
           />
         </Section>

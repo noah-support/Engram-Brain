@@ -104,7 +104,7 @@ function Fact({ id, moved }: { id: string; moved: (id: string) => void }) {
         return (
           <div className="grid gap-7">
             <div>
-              <p className="font-read text-xl">{m.content}</p>
+              <p className="text-xl">{m.content}</p>
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                 <Link to="/about/$id" params={{ id: m.entity_id }} className="text-primary underline">
                   {t('Everything about {name}', { name: m.entity })}
@@ -122,7 +122,7 @@ function Fact({ id, moved }: { id: string; moved: (id: string) => void }) {
                   <li key={`${e.link}${e.quote}${e.stance}`} className="flex gap-3">
                     <MessageSquareQuote size={18} aria-hidden className="mt-1 shrink-0 text-muted" />
                     <div className="min-w-0">
-                      <blockquote className="font-read break-words">“{e.quote}”</blockquote>
+                      <blockquote className="break-words">“{e.quote}”</blockquote>
                       <p className="mt-1 text-sm text-muted">
                         {[
                           e.author ?? t('Someone unknown'),

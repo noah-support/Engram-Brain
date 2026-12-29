@@ -13,7 +13,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@fontsource-variable/hanken-grotesk": "^6.0.1",
-    "@fontsource-variable/literata": "^6.0.1",
+    "@fontsource-variable/saira": "^6.0.1",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",
     "codemirror": "^6.0.2",

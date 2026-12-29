@@ -18,3 +18,4 @@ One file for each major decision, with its alternatives and its price. A decisio
 | [0012](0012-a-test-sign-in.md) | A sign-in with a password, only for testing |
 | [0013](0013-a-super-admin.md) | The first person is a super admin |
 | [0014](0014-the-name-mineness.md) | The project is called Mineness |
+| [0015](0015-the-console-look.md) | The portal looks like a console |

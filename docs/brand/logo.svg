@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#0b6e78" stroke-width="3.4" stroke-linecap="round"><title>Mineness</title><path d="M6.5 24.5V13.25a4.75 4.75 0 0 1 9.5 0V24.5M16 13.25a4.75 4.75 0 0 1 9.5 0V24.5"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#000" stroke-width="3.2" stroke-miterlimit="8"><title>Mineness</title><path d="M4.5 27V7L16 20 27.5 7V27"/><circle cx="16" cy="7.6" r="2.9" fill="#0b50e0" stroke="none"/></svg>
